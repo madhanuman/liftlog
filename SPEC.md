@@ -1,0 +1,114 @@
+# LiftLog – Spezifikation
+
+Persönlicher Gym-Tracker für **einen** Nutzer (Sakin). Er läuft als PWA auf dem iPhone und wird über **Chrome → «Zum Home-Bildschirm»** installiert.
+Ziel: im Gym schnell loggen, sehen was heute dran ist und wo gesteigert wird. Die App soll Lust aufs Training machen.
+
+## 1. Rahmen
+
+| Thema | Entscheid |
+|---|---|
+| Stack | Vite + React + TypeScript, `vite-plugin-pwa` (Service Worker, offline) |
+| Daten lokal | IndexedDB (z.B. `idb` oder Dexie). Die App funktioniert komplett offline. |
+| Hosting | GitHub Pages aus diesem Repo über GitHub Actions, `base: '/liftlog/'` |
+| Backup | Automatisch ins **private** Repo `madhanuman/liftlog-data` über die GitHub-API (Fine-grained-Token) |
+| Sprache | UI nur Deutsch (Schweiz): **kein ß**, immer «ss». Gewicht in kg mit Punkt als Dezimaltrenner (28.5). |
+| Zielgerät | iPhone, Hochformat, 390 × 844 als Referenz, Safe Areas beachten (`env(safe-area-inset-*)`) |
+
+**Harte Regel:** In dieses öffentliche Repo kommen **keine Bilder der Figuren** und **kein Token**. Bilder liegen nur in `liftlog-data` und auf dem Gerät.
+
+## 2. Bewusst NICHT gewünscht
+
+Kein Aufwärmrechner, keine Notizen pro Übung, keine RIR-Erfassung, kein Scheibenrechner, kein Login oder Server, keine Social-Funktionen.
+
+## 3. Trainingsplan
+
+Seed: `docs/seed/plan.json` (Katalog der Übungen + 4 Einheiten). Beim ersten Start wird er in die IndexedDB geladen. Danach ist der Plan in der App bearbeitbar.
+
+- Split Torso/Limbs. **Zyklus:** Torso A → Limbs A → Torso B → (Limbs B, optional) → wieder Torso A.
+- `optionalInCycle: true` (Limbs B): Home schlägt sie nur vor, wenn die letzte Einheit Torso B war **und** der Nutzer sie nicht übersprungen hat. Zusätzlich gibt es «Überspringen → Torso A».
+- `optional: true` auf einer Übung (Bauch): Sie wird angezeigt, kann aber ohne Nachfrage weggelassen werden.
+- `supersetWithNext: true`: Diese Übung und die nächste im Wechsel. Nach der ersten folgt keine Pause, die Pause der zweiten gilt für das Paar.
+- Übungen kommen in mehreren Einheiten vor (z.B. `kabel-seitheben`, `sitzender-beinbeuger`). Der **Verlauf und die Vorwerte gehören zur Übung (exerciseId)**, nicht zur Einheit.
+- `stepKg` pro Übung = Gewichtsschritt für ± und für die Empfehlung «steigern» (Standard aus den Einstellungen).
+- `bodyweight: true` → kein Gewichtsfeld, nur Wiederholungen. Zusatzgewicht ist optional möglich.
+
+Erste echte Daten: `docs/seed/history.json` (Training vom 02.12.2026) beim ersten Start importieren.
+
+## 4. Progressive Overload (Double Progression)
+
+Pro Übung mit Wdh.-Bereich `repMin–repMax` und `sets` Sätzen. Die Bewertung der **letzten Einheit dieser Übung** ist gleich wie die Formel im bisherigen Sheet:
+
+```
+m = kleinste Wdh. über alle geloggten Sätze, k = Anzahl Sätze
+m < repMin                    → ↓ reduzieren   (Gewicht − stepKg)
+k >= sets && m >= repMax      → ↑ steigern     (Gewicht + stepKg, Ziel-Wdh. = repMin)
+sonst                         → → halten       (gleiches Gewicht, Ziel: pro Satz +1 Wdh. bis repMax)
+```
+
+- Im Training sind die Werte vorausgefüllt: Gewicht = empfohlenes Gewicht, Wdh. = Ziel pro Satz. Der Nutzer bestätigt nur noch oder passt mit ± an.
+- Die Empfehlung ist sichtbar als Chip: Lime **↑**, neutral **→**, Orange **↓**, dazu ein Satz Erklärung (z.B. «Letztes Mal 10 · 9 · 8. Schaffst du 3 × 10, gehst du nächstes Mal auf 30 kg.»).
+- Gibt es noch keine Historie, gilt `startKg` aus dem Plan mit Ziel `repMin`.
+- Home fasst die nächste Einheit zusammen: «↑ 2 steigern · ↓ 1 reduzieren · 3 halten».
+
+## 5. Screens (Design: `docs/design/`, siehe Abschnitt 8)
+
+1. **Home** (`Main.dc.html`): Begrüssung, grosse Karte «Nächste Einheit im Zyklus» mit Bild, Start und Zusammenfassung der Empfehlungen. Zyklus als Kreise (aktuelle markiert, Limbs B gestrichelt = optional), «Frei» = beliebige Einheit wählen. «Zuletzt» mit Fortschrittsring. Status «Gesichert» (Backup). Schwebende Navigation: Home / Verlauf / Einstellungen + Lime-Play-Knopf.
+2. **Training** (`Training.dc.html`): Bild der Übung, «Übung x von n», Knöpfe Ersetzen und Reihenfolge. Chip mit der Empfehlung. Satzkarte mit Doto-Zahlen für kg und Wdh., ±-Knöpfe (kg in `stepKg`, Wdh. ±1). Satz-Chips (erledigt / läuft / geplant), Knopf «Satz n erledigt», Überspringen. Stoppuhr der Einheit oben, Beenden.
+3. **Pausentimer** (`Pause.dc.html`): startet automatisch nach «Satz erledigt», Dauer = `restSec` (Supersatz siehe oben). Grosser Doto-Countdown, −15 / Pause / +15 / Überspringen, Vorschau der nächsten Übungen. Ton kurz vor und am Ende. Der Timer basiert auf einem **Zeitstempel (`endsAt`)**, nicht auf Intervallen, damit er nach Sperre oder Hintergrund stimmt.
+4. **Übung ersetzen** (`Ersetzen.dc.html`): Fenster mit Alternativen für den gleichen Muskel (aus dem Katalog, mit Vorwerten), Suche im Katalog, eigene Übung anlegen, «Später machen» (ans Ende) und «Überspringen».
+5. **Reihenfolge** (`Reihenfolge.dc.html`): Erledigte und laufende Übungen sind fixiert. Die restlichen lassen sich verschieben: antippen + ↑/↓, in der App zusätzlich per Drag & Drop (z.B. `@dnd-kit`).
+6. **Abschluss** (`Abschluss.dc.html`): Bild `31_abschluss.webp`, Dauer, Volumen (Σ kg × Wdh.), Sätze. «Nächstes Mal» mit Empfehlungen. **Für jede Änderung am Ablauf** (Ersetzt, Reihenfolge, Übersprungen) die Wahl **«Nur heute» / «Im Plan speichern»** (Standard: Nur heute). Danach Backup auslösen.
+7. **Verlauf** (`Verlauf.dc.html`): Übung wählen, bester Satz, Balkendiagramm Topsatz-Gewicht pro Einheit (letzte 8, die letzte in Lime), Liste der Einheiten. Antippen einer Einheit → Details (alle Sätze, nachträglich korrigierbar).
+8. **Einstellungen** (`Einstellungen.dc.html`): Backup-Karte (Repo, letzter Stand, Token ändern, «Sichern»), Schalter für Pausentimer automatisch, Ton und Bildschirm anlassen. Standardpause, Standard-Gewichtsschritt. Plan bearbeiten (Einheiten, Übungen, Sätze, Wdh., Pause, Bild + Ausschnitt). Export als CSV und JSON, Import von JSON.
+
+Zusätzlich: **Einrichtung beim ersten Start**: Token einfügen, Verbindung testen, vorhandenes Backup laden (neues Gerät) oder neu anfangen.
+
+## 6. Bilder
+
+- Pro Einheit und pro Übung ein Bildfeld. Bilder liegen im privaten Repo unter `images/app/<datei>.webp` (Dateinamen im Plan, Feld `image`). Die Originale in `images/original/` werden nicht geladen.
+- Laden über die GitHub-API mit Token: `GET https://api.github.com/repos/madhanuman/liftlog-data/contents/images/app/<datei>` mit `Accept: application/vnd.github.raw`. Danach im Cache bzw. in der IndexedDB ablegen und nur einmal laden.
+- Ohne Token oder offline ohne Cache: Verlaufs-Platzhalter `.ph` (siehe Design), kein Fehler.
+- **Eigenes Bild wählen** (Plan bearbeiten): Foto vom Gerät → im Browser auf max. 1200 px als WebP (q 0.8) → lokal speichern und nach `images/custom/<exerciseId>.webp` hochladen.
+- **Ausschnitt (Fokuspunkt):** pro Bild `focus: {x, y}` in % speichern, Anzeige mit `object-position` bzw. `background-position`. Einstellen durch Tippen auf den Fokuspunkt in einer Vorschau mit zwei Beispiel-Ausschnitten (rund und breit).
+
+## 7. Backup / Sync
+
+- Token: Fine-grained PAT, nur für `liftlog-data`, Berechtigung **Contents: Read and write**. Gespeichert nur lokal (localStorage), nie im Code.
+- Datei `data/liftlog.json` im privaten Repo = kompletter Stand (Plan, Einstellungen ohne Token, alle Einheiten). Schreiben per `PUT /contents/...` mit `sha`. Die Git-Historie dient als Versionierung.
+- Auslöser: Einheit beendet, Plan geändert, «Sichern». Debounce 10 s. Offline → in die Warteschlange, beim nächsten Online-Ereignis nachholen.
+- Statusanzeige: «Gesichert» / «Nicht gesichert (x Änderungen)» / Fehler mit Grund (Token abgelaufen usw.).
+- Neues Gerät: nach der Token-Eingabe `data/liftlog.json` laden. Bei Konflikt gewinnt der neuere `updatedAt`, vorher nachfragen.
+- Export: CSV (Datum, Einheit, Übung, Satz, kg, Wdh.) und JSON (gleiches Format wie das Backup).
+
+## 8. Design
+
+Quelle: `docs/design/*.dc.html` (Claude-Design-Canvas, Original: https://claude.ai/artifact/TETRrd9JQnkizBeu6gqPp9, privat). Die Dateien sind HTML mit Inline-Styles. **Masse, Farben, Abstände und Texte von dort übernehmen.** Die `{{…}}`/`<sc-for>`-Syntax und der `DCLogic`-Block sind Canvas-Logik und werden in React umgesetzt. `/_blob/…`-URLs sind die Bilder (Zuordnung in `docs/design/README.md`).
+
+Tokens:
+- Hintergrund `#F4F1E7`, oben Verlauf `linear-gradient(180deg, #DCEFE3 0%, #F4F1E7 55–60%)`
+- Tinte `#0E1A14`, Text sekundär `#56655C`, Text tertiär `#6E7D74`, Linien `rgba(14,26,20,.06–.12)`
+- Lime (steigern, Primär-Akzent) `#D6FF3D`, Lime dunkel `#B8E62A`. Orange (reduzieren) Fläche `#FFE1D1`, Text `#A33A0C`. Backup ok `#2F6B4A`
+- Glas `.g`: `rgba(255,255,255,.62)` + Rahmen `rgba(255,255,255,.9)` + `backdrop-filter: blur(20px)`
+- Rundungen: Karten 22–32 px, Sheets 36 px, Knöpfe/Chips Pille (999 px). Touch-Ziele ≥ 44 px, Hauptknopf 64 px hoch
+- Schrift: **Plus Jakarta Sans** 500/600/700 für die UI, **Doto** 900 (Punktmatrix) für Zahlen (kg, Wdh., Timer, Statistik)
+- Icons: Linien-SVG mit Strichstärke 1.8–2.2 (z.B. Lucide). Keine Emojis.
+
+## 9. Etappen
+
+**Phase 1 – nutzbar im Gym**
+1. Projekt-Setup: Vite/React/TS, PWA-Manifest (Name «LiftLog», Icon ohne Figuren: Lime/Tinte), Pages-Workflow, ESLint, Vitest
+2. Datenmodell + IndexedDB + Import der Seeds
+3. Progressionslogik als reine Funktionen **mit Tests** (Abschnitt 4)
+4. Home (Zyklus-Vorschlag + freie Wahl), Training, Pausentimer, einfacher Abschluss
+5. Bildschirm anlassen: Wake Lock API, Fallback falls nicht unterstützt
+6. Token-Einrichtung + Auto-Backup + Bilder laden
+
+**Phase 2**
+Verlauf, Ersetzen, Reihenfolge, Abschluss mit «Nur heute / Im Plan speichern», Einstellungen, Plan-Editor mit Bild + Ausschnitt, CSV/JSON-Export und -Import.
+
+## 10. Hinweise iOS
+
+- Chrome auf iOS nutzt WebKit. «Zum Home-Bildschirm» → Standalone-PWA. `apple-touch-icon` und `apple-mobile-web-app-*`-Meta setzen.
+- Die Vibration-API gibt es auf iOS nicht, darum nur Ton (Web Audio, zuerst durch eine Nutzeraktion freischalten). Der Lautlos-Schalter stummt den Ton.
+- Wake Lock in der Home-Screen-App erst ab neueren iOS-Versionen zuverlässig, darum testen und bei Bedarf einen Fallback einbauen.
+- Speicher: `navigator.storage.persist()` anfragen. Das Backup ist die eigentliche Absicherung.

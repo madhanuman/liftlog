@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>LiftLog Home</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Doto:wght@700;900&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0E1A14}a:hover{color:#56655C}
+button{font-family:inherit}
+.g{background:rgba(255,255,255,.62);border:1px solid rgba(255,255,255,.9);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
+.ph{background:linear-gradient(135deg,#C9E8D6 0%,#9FCDB4 55%,#EFE8D6 100%)}
+.cb{width:44px;height:44px;border-radius:999px;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;color:#0E1A14}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;font-size:13px;font-weight:600;white-space:nowrap}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; background: linear-gradient(180deg, #DCEFE3 0%, #F4F1E7 60%); font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: #0E1A14; padding: 56px 20px 0;">
+
+  <div style="display: flex; align-items: center; justify-content: space-between;">
+    <div class="g" style="width: 44px; height: 44px; border-radius: 999px; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 16px;">S</div>
+    <div style="display: flex; gap: 8px; align-items: center;">
+      <span class="chip g" style="color: #2F6B4A;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 15-5.5 5.5L9 18"/><path d="M5 17.7A7 7 0 1 1 15.7 10h1.8a4.5 4.5 0 0 1 1.5 8.7"/></svg>
+        Gesichert
+      </span>
+    </div>
+  </div>
+
+  <h1 style="margin: 20px 0 20px; font-size: 30px; line-height: 1.12; font-weight: 600; letter-spacing: -1px;">Hey Sakin<br><span style="color: #6E7D74;">heute ist Torso A dran</span></h1>
+
+  <div class="ph im i01" style="background-position: center 35%; position: relative; height: 268px; border-radius: 32px; overflow: hidden;">
+    <div class="g" style="position: absolute; left: 10px; right: 10px; bottom: 10px; border-radius: 24px; padding: 16px; display: flex; flex-direction: column; gap: 10px;">
+      <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 12px;">
+        <div style="display: flex; flex-direction: column; gap: 2px;">
+          <span style="font-size: 12px; font-weight: 600; color: #56655C;">Nächste Einheit im Zyklus</span>
+          <span style="font-size: 26px; font-weight: 700; letter-spacing: -0.8px;">Torso A</span>
+          <span style="font-size: 13px; font-weight: 500; color: #56655C;">6 Übungen · ca. 55 Min</span>
+        </div>
+        <a href="Training.dc.html" aria-label="Training starten" style="display: flex; align-items: center; gap: 8px; height: 52px; padding: 0 20px 0 16px; border-radius: 999px; background: #0E1A14; color: #FFFFFF; text-decoration: none; font-size: 15px; font-weight: 600;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="#D6FF3D" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>
+          Start
+        </a>
+      </div>
+      <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+        <span class="chip" style="background: #D6FF3D;">↑ 2 steigern</span>
+        <span class="chip" style="background: #FFE1D1; color: #A33A0C;">↓ 1 reduzieren</span>
+        <span class="chip" style="background: rgba(14,26,20,.06); color: #3E4D45;">3 halten</span>
+      </div>
+    </div>
+  </div>
+
+  <div style="display: flex; justify-content: space-between; align-items: baseline; margin: 24px 0 12px;">
+    <span style="font-size: 16px; font-weight: 700;">Zyklus</span>
+    <span style="font-size: 13px; font-weight: 600; color: #56655C;">Einheit wählen</span>
+  </div>
+
+  <div style="display: flex; justify-content: space-between;">
+    <button style="display: flex; flex-direction: column; align-items: center; gap: 6px; background: none; border: 0; padding: 0; cursor: pointer; color: #0E1A14;">
+      <span style="width: 62px; height: 62px; border-radius: 999px; padding: 3px; box-sizing: border-box; border: 3px solid #0E1A14; display: block;"><span class="ph im i01" style="display: block; width: 100%; height: 100%; border-radius: 999px;"></span></span>
+      <span style="font-size: 12px; font-weight: 700;">Torso A</span>
+    </button>
+    <button style="display: flex; flex-direction: column; align-items: center; gap: 6px; background: none; border: 0; padding: 0; cursor: pointer; color: #3E4D45;">
+      <span class="ph im i02" style="width: 62px; height: 62px; border-radius: 999px; display: block;"></span>
+      <span style="font-size: 12px; font-weight: 600;">Limbs A</span>
+    </button>
+    <button style="display: flex; flex-direction: column; align-items: center; gap: 6px; background: none; border: 0; padding: 0; cursor: pointer; color: #3E4D45;">
+      <span class="ph im i03" style="width: 62px; height: 62px; border-radius: 999px; display: block;"></span>
+      <span style="font-size: 12px; font-weight: 600;">Torso B</span>
+    </button>
+    <button style="display: flex; flex-direction: column; align-items: center; gap: 6px; background: none; border: 0; padding: 0; cursor: pointer; color: #3E4D45;">
+      <span style="width: 62px; height: 62px; border-radius: 999px; padding: 3px; box-sizing: border-box; border: 2px dashed #8E9C93; display: block;"><span class="ph im i04" style="display: block; width: 100%; height: 100%; border-radius: 999px; opacity: .7;"></span></span>
+      <span style="font-size: 12px; font-weight: 600;">Limbs B</span>
+    </button>
+    <button style="display: flex; flex-direction: column; align-items: center; gap: 6px; background: none; border: 0; padding: 0; cursor: pointer; color: #3E4D45;">
+      <span class="g" style="width: 62px; height: 62px; border-radius: 999px; display: flex; align-items: center; justify-content: center; box-sizing: border-box;">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+      </span>
+      <span style="font-size: 12px; font-weight: 600;">Frei</span>
+    </button>
+  </div>
+
+  <div style="margin: 24px 0 12px; font-size: 16px; font-weight: 700;">Zuletzt</div>
+  <div class="g" style="border-radius: 24px; padding: 10px 14px 10px 10px; display: flex; align-items: center; gap: 12px;">
+    <span class="ph im i01" style="width: 56px; height: 56px; border-radius: 18px; display: block; flex-shrink: 0;"></span>
+    <div style="display: flex; flex-direction: column; gap: 2px; flex-grow: 1;">
+      <span style="font-size: 15px; font-weight: 700;">Torso A</span>
+      <span style="font-size: 13px; font-weight: 500; color: #56655C;">Gestern · 3 von 6 Übungen</span>
+    </div>
+    <svg width="40" height="40" viewBox="0 0 40 40" role="img" aria-label="50 Prozent erledigt"><circle cx="20" cy="20" r="16" fill="none" stroke="rgba(14,26,20,.1)" stroke-width="4"/><circle cx="20" cy="20" r="16" fill="none" stroke="#0E1A14" stroke-width="4" stroke-linecap="round" stroke-dasharray="50 100" transform="rotate(-90 20 20)"/><text x="20" y="24" text-anchor="middle" font-size="10" font-weight="700" fill="#0E1A14" font-family="Plus Jakarta Sans, sans-serif">50%</text></svg>
+  </div>
+
+  <nav style="position: absolute; left: 20px; right: 20px; bottom: 28px; display: flex; align-items: center; justify-content: space-between;">
+    <div class="g" style="display: flex; align-items: center; gap: 4px; padding: 6px; border-radius: 999px; box-shadow: 0 8px 30px rgba(14,26,20,.08);">
+      <a href="Main.dc.html" style="display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 18px 0 14px; border-radius: 999px; background: #0E1A14; color: #FFFFFF; text-decoration: none; font-size: 14px; font-weight: 600;">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+        Home
+      </a>
+      <a href="Verlauf.dc.html" class="cb" aria-label="Verlauf" style="width: 52px; text-decoration: none;">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
+      </a>
+      <a href="Einstellungen.dc.html" class="cb" aria-label="Einstellungen" style="width: 52px; text-decoration: none;">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h10"/><path d="M18 6h2"/><circle cx="16" cy="6" r="2"/><path d="M4 18h4"/><path d="M12 18h8"/><circle cx="10" cy="18" r="2"/></svg>
+      </a>
+    </div>
+    <a href="Training.dc.html" aria-label="Nächste Einheit starten" style="width: 58px; height: 58px; border-radius: 999px; background: #D6FF3D; display: flex; align-items: center; justify-content: center; box-shadow: 0 8px 30px rgba(14,26,20,.12);">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="#0E1A14" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>
+    </a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>LiftLog Reihenfolge ändern</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Doto:wght@700;900&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0E1A14}a:hover{color:#56655C}
+button{font-family:inherit}
+.g{background:rgba(255,255,255,.62);border:1px solid rgba(255,255,255,.9);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
+.ph{background:linear-gradient(135deg,#C9E8D6 0%,#9FCDB4 55%,#EFE8D6 100%)}
+.cb{width:44px;height:44px;border-radius:999px;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;color:#0E1A14}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;font-size:13px;font-weight:600;white-space:nowrap}
+.im{background-size:cover;background-repeat:no-repeat;background-position:center 30%}
+.i05{background-image:url(/_blob/36ccf04cb3f7f63927f0170f29e44540)}
+.i06{background-image:url(/_blob/29997b85d60ef9ca0ef50681e25801c8)}
+.i07{background-image:url(/_blob/6220e9444a52b9ac6999497dd4a909a0)}
+.i08{background-image:url(/_blob/fd8a3bdf6fdde1a9af279210b94eb025)}
+.i09{background-image:url(/_blob/bce3348ec275e2d7f7462e18b603357f)}
+.i10{background-image:url(/_blob/1ee0346b85c7933fedfe285349dc9db0)}
+.dot{font-family:'Doto',monospace;font-weight:900;letter-spacing:-1px;line-height:1}
+.row{display:flex;align-items:center;gap:12px;width:100%;min-height:68px;padding:8px 14px 8px 8px;border-radius:24px;text-align:left;color:#0E1A14;box-sizing:border-box}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; background: linear-gradient(180deg, #DCEFE3 0%, #F4F1E7 55%); font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: #0E1A14; padding: 56px 20px 0;">
+
+  <div style="display: flex; align-items: center; justify-content: space-between;">
+    <a href="Training.dc.html" class="cb g" aria-label="Zurück zum Training" style="box-sizing: border-box;">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+    </a>
+    <span class="chip g" style="height: 44px; box-sizing: border-box; padding: 0 16px; font-size: 14px;">Torso A · 19:05</span>
+  </div>
+
+  <h1 style="margin: 22px 0 6px; font-size: 30px; line-height: 1.12; font-weight: 700; letter-spacing: -1px;">Reihenfolge</h1>
+  <p style="margin: 0 0 18px; font-size: 14px; font-weight: 500; color: #56655C; line-height: 1.45;">Tippe eine Übung an und schieb sie nach vorne oder hinten. Erledigtes bleibt, wo es ist.</p>
+
+  <div style="display: flex; flex-direction: column; gap: 8px;">
+    <div class="row" style="background: rgba(14,26,20,.04);">
+      <span class="ph im i05" style="width: 52px; height: 52px; border-radius: 999px; display: block; flex-shrink: 0; opacity: .5;"></span>
+      <span style="display: flex; flex-direction: column; gap: 2px; flex-grow: 1; min-width: 0; color: #6E7D74;">
+        <span style="font-size: 15px; font-weight: 700; text-decoration: line-through;">Iso-Lateral Drücken</span>
+        <span style="font-size: 13px; font-weight: 500;">60 kg · 8 · 7 · 7</span>
+      </span>
+      <span style="width: 28px; height: 28px; border-radius: 999px; background: #0E1A14; display: flex; align-items: center; justify-content: center; flex-shrink: 0;" role="img" aria-label="Erledigt, fixiert">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#D6FF3D" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+      </span>
+    </div>
+
+    <div class="row g" style="outline: 2px solid #B8E62A; outline-offset: -2px;">
+      <span class="ph im i06" style="width: 52px; height: 52px; border-radius: 999px; display: block; flex-shrink: 0;"></span>
+      <span style="display: flex; flex-direction: column; gap: 2px; flex-grow: 1; min-width: 0;">
+        <span style="font-size: 15px; font-weight: 700;">Latzug</span>
+        <span style="font-size: 13px; font-weight: 500; color: #56655C;">Satz 2 von 3 · läuft</span>
+      </span>
+      <span class="chip" style="background: #D6FF3D; padding: 4px 10px; font-size: 12px;">Jetzt</span>
+    </div>
+
+    <span style="font-size: 12px; font-weight: 700; color: #56655C; margin: 10px 0 2px;">Als Nächstes</span>
+
+    <sc-for list="{{items}}" as="it" hint-placeholder-count="4">
+      <button class="row" onClick="{{it.pick}}" aria-pressed="{{it.on}}" style="{{it.rowStyle}}">
+        <span class="dot" style="font-size: 22px; width: 22px; text-align: center; color: #8E9C93; flex-shrink: 0;">{{it.n}}</span>
+        <span class="ph im {{it.img}}" style="width: 48px; height: 48px; border-radius: 999px; display: block; flex-shrink: 0;"></span>
+        <span style="display: flex; flex-direction: column; gap: 2px; flex-grow: 1; min-width: 0;">
+          <span style="font-size: 15px; font-weight: 700;">{{it.name}}</span>
+          <span style="font-size: 13px; font-weight: 500; color: #56655C;">{{it.meta}}</span>
+        </span>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#8E9C93" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/></svg>
+      </button>
+    </sc-for>
+  </div>
+
+  <div style="position: absolute; left: 20px; right: 20px; bottom: 28px; display: flex; align-items: center; gap: 8px;">
+    <div class="g" style="display: flex; gap: 4px; padding: 6px; border-radius: 999px; box-shadow: 0 8px 30px rgba(14,26,20,.08);">
+      <button class="cb" onClick="{{up}}" aria-label="Ausgewählte Übung nach vorne" style="width: 52px; height: 52px; border: 0; background: rgba(14,26,20,.06);">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
+      </button>
+      <button class="cb" onClick="{{down}}" aria-label="Ausgewählte Übung nach hinten" style="width: 52px; height: 52px; border: 0; background: rgba(14,26,20,.06);">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
+      </button>
+    </div>
+    <a href="Training.dc.html" style="flex-grow: 1; height: 64px; border-radius: 999px; background: #0E1A14; color: #FFFFFF; display: flex; align-items: center; justify-content: center; gap: 10px; text-decoration: none; font-size: 16px; font-weight: 600; box-shadow: 0 10px 30px rgba(14,26,20,.18);">
+      <span style="width: 28px; height: 28px; border-radius: 999px; background: #D6FF3D; display: flex; align-items: center; justify-content: center;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0E1A14" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+      </span>
+      Übernehmen
+    </a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = {
+      sel: 'pec',
+      list: [
+        { id: 'schraeg', name: 'Schräge Brustpresse', meta: '3 × 8–10 · 55 kg', img: 'i07' },
+        { id: 'rudern', name: 'Brustgestütztes Rudern', meta: '3 × 8–10 · 90 kg', img: 'i08' },
+        { id: 'seit', name: 'Kabel-Seitheben', meta: '3 × 12–15 · 5 kg', img: 'i09' },
+        { id: 'pec', name: 'Reverse Pec Deck', meta: '3 × 12–15 · 25 kg', img: 'i10' }
+      ]
+    };
+  }
+  move(d) {
+    const l = this.state.list.slice();
+    const i = l.findIndex((x) => x.id === this.state.sel);
+    const j = i + d;
+    if (i < 0 || j < 0 || j >= l.length) return;
+    const t = l[i]; l[i] = l[j]; l[j] = t;
+    this.setState({ list: l });
+  }
+  renderVals() {
+    const items = this.state.list.map((x, i) => {
+      const on = x.id === this.state.sel;
+      return Object.assign({}, x, {
+        n: i + 3,
+        on: on,
+        pick: () => this.setState({ sel: x.id }),
+        rowStyle: 'cursor:pointer;' + (on ? 'background:#FFFFFF;border:2px solid #0E1A14;box-shadow:0 12px 30px rgba(14,26,20,.12);' : 'background:rgba(255,255,255,.55);border:2px solid transparent;')
+      });
+    });
+    return { items, up: () => this.move(-1), down: () => this.move(1) };
+  }
+}
+</script>
+</body>
+</html>

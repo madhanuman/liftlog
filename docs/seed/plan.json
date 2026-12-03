@@ -1,0 +1,540 @@
+{
+  "version": 1,
+  "cycle": [
+    "torso-a",
+    "limbs-a",
+    "torso-b",
+    "limbs-b"
+  ],
+  "finishImage": "31_abschluss.webp",
+  "exercises": [
+    {
+      "id": "iso-lateral-druecken",
+      "name": "Iso-Lateral horizontales Drücken (Hammer Strength)",
+      "muscle": "Brust",
+      "image": "05_iso-lateral-druecken.webp",
+      "stepKg": 2.5,
+      "bodyweight": false
+    },
+    {
+      "id": "latzug",
+      "name": "Latzug (neutraler Griff)",
+      "muscle": "Rücken",
+      "image": "06_latzug.webp",
+      "stepKg": 1.5,
+      "bodyweight": false
+    },
+    {
+      "id": "schraege-brustpresse",
+      "name": "Schräge Brustpresse (Maschine, sitzend)",
+      "muscle": "Brust",
+      "image": "07_schraege-brustpresse.webp",
+      "stepKg": 2.5,
+      "bodyweight": false
+    },
+    {
+      "id": "brustgestuetztes-rudern",
+      "name": "Brustgestütztes Rudern (T-Bar/Maschine)",
+      "muscle": "Rücken",
+      "image": "08_brustgestuetztes-rudern.webp",
+      "stepKg": 5,
+      "bodyweight": false
+    },
+    {
+      "id": "kabel-seitheben",
+      "name": "Kabel-Seitheben",
+      "muscle": "Seitliche Schulter",
+      "image": "09_kabel-seitheben.webp",
+      "stepKg": 1.25,
+      "bodyweight": false
+    },
+    {
+      "id": "reverse-pec-deck",
+      "name": "Reverse Pec Deck",
+      "muscle": "Hintere Schulter",
+      "image": "10_reverse-pec-deck.webp",
+      "stepKg": 2.5,
+      "bodyweight": false
+    },
+    {
+      "id": "bayesian-curl",
+      "name": "Bayesian Curl (Kabel)",
+      "muscle": "Bizeps",
+      "image": "11_bayesian-curl.webp",
+      "stepKg": 1.25,
+      "bodyweight": false
+    },
+    {
+      "id": "overhead-trizeps",
+      "name": "Overhead Trizeps-Extension (Kabel)",
+      "muscle": "Trizeps",
+      "image": "12_overhead-trizeps.webp",
+      "stepKg": 1.25,
+      "bodyweight": false
+    },
+    {
+      "id": "preacher-curl",
+      "name": "Preacher Curl (Maschine)",
+      "muscle": "Bizeps",
+      "image": "13_preacher-curl.webp",
+      "stepKg": 2.5,
+      "bodyweight": false
+    },
+    {
+      "id": "trizeps-pushdown",
+      "name": "Trizeps-Pushdown (Seil)",
+      "muscle": "Trizeps",
+      "image": "14_trizeps-pushdown.webp",
+      "stepKg": 1.25,
+      "bodyweight": false
+    },
+    {
+      "id": "beinpresse",
+      "name": "Beinpresse",
+      "muscle": "Quadrizeps",
+      "image": "16_beinpresse.webp",
+      "stepKg": 5,
+      "bodyweight": false
+    },
+    {
+      "id": "sitzender-beinbeuger",
+      "name": "Sitzender Beinbeuger",
+      "muscle": "Hamstrings",
+      "image": "17_sitzender-beinbeuger.webp",
+      "stepKg": 2.5,
+      "bodyweight": false
+    },
+    {
+      "id": "tibialis-raises",
+      "name": "Tibialis Raises",
+      "muscle": "Schienbein",
+      "image": "18_tibialis-raises.webp",
+      "stepKg": 2.5,
+      "bodyweight": true
+    },
+    {
+      "id": "kabel-crunch",
+      "name": "Kabel-Crunch",
+      "muscle": "Bauch",
+      "image": "19_kabel-crunch.webp",
+      "stepKg": 2.5,
+      "bodyweight": false
+    },
+    {
+      "id": "flachbank-kurzhantel",
+      "name": "Flachbankdrücken Kurzhantel",
+      "muscle": "Brust",
+      "image": "20_flachbank-kurzhantel.webp",
+      "stepKg": 2,
+      "bodyweight": false
+    },
+    {
+      "id": "einarmiger-latzug",
+      "name": "Einarmiger Kabel-Latzug (kniend)",
+      "muscle": "Rücken",
+      "image": "21_einarmiger-latzug.webp",
+      "stepKg": 1.25,
+      "bodyweight": false
+    },
+    {
+      "id": "schulterdruecken-maschine",
+      "name": "Maschinen-Schulterdrücken",
+      "muscle": "Vordere Schulter",
+      "image": "22_schulterdruecken.webp",
+      "stepKg": 2.5,
+      "bodyweight": false
+    },
+    {
+      "id": "kabelrudern-breit",
+      "name": "Kabelrudern (breiter Griff)",
+      "muscle": "Rücken",
+      "image": "23_kabelrudern-breit.webp",
+      "stepKg": 2.5,
+      "bodyweight": false
+    },
+    {
+      "id": "pec-deck",
+      "name": "Pec Deck / Kabel-Fly",
+      "muscle": "Brust",
+      "image": "24_pec-deck.webp",
+      "stepKg": 2.5,
+      "bodyweight": false
+    },
+    {
+      "id": "seitheben",
+      "name": "Seitheben (Maschine oder Kurzhantel)",
+      "muscle": "Seitliche Schulter",
+      "image": "25_seitheben.webp",
+      "stepKg": 2.5,
+      "bodyweight": false
+    },
+    {
+      "id": "hackenschmidt",
+      "name": "Hackenschmidt-Kniebeuge / Pendulum Squat",
+      "muscle": "Quadrizeps",
+      "image": "26_hackenschmidt.webp",
+      "stepKg": 5,
+      "bodyweight": false
+    },
+    {
+      "id": "beinstrecker",
+      "name": "Beinstrecker",
+      "muscle": "Quadrizeps",
+      "image": "27_beinstrecker.webp",
+      "stepKg": 2.5,
+      "bodyweight": false
+    },
+    {
+      "id": "wadenheben",
+      "name": "Wadenheben (Maschine oder Beinpresse)",
+      "muscle": "Waden",
+      "image": "28_wadenheben.webp",
+      "stepKg": 5,
+      "bodyweight": false
+    },
+    {
+      "id": "kabel-curl",
+      "name": "Kabel-Curl",
+      "muscle": "Bizeps",
+      "image": "29_kabel-curl.webp",
+      "stepKg": 1.25,
+      "bodyweight": false
+    },
+    {
+      "id": "haengendes-beinheben",
+      "name": "Hängendes Beinheben",
+      "muscle": "Bauch",
+      "image": "30_haengendes-beinheben.webp",
+      "stepKg": 2.5,
+      "bodyweight": true
+    }
+  ],
+  "workouts": [
+    {
+      "id": "torso-a",
+      "name": "Torso A",
+      "kind": "torso",
+      "image": "01_torso-a.webp",
+      "optionalInCycle": false,
+      "items": [
+        {
+          "exerciseId": "iso-lateral-druecken",
+          "sets": 3,
+          "repMin": 6,
+          "repMax": 8,
+          "startKg": 60,
+          "restSec": 180,
+          "supersetWithNext": false,
+          "optional": false
+        },
+        {
+          "exerciseId": "latzug",
+          "sets": 3,
+          "repMin": 8,
+          "repMax": 10,
+          "startKg": 28.5,
+          "restSec": 150,
+          "supersetWithNext": false,
+          "optional": false
+        },
+        {
+          "exerciseId": "schraege-brustpresse",
+          "sets": 3,
+          "repMin": 8,
+          "repMax": 10,
+          "startKg": 55,
+          "restSec": 120,
+          "supersetWithNext": false,
+          "optional": false
+        },
+        {
+          "exerciseId": "brustgestuetztes-rudern",
+          "sets": 3,
+          "repMin": 8,
+          "repMax": 10,
+          "startKg": 90,
+          "restSec": 120,
+          "supersetWithNext": false,
+          "optional": false
+        },
+        {
+          "exerciseId": "kabel-seitheben",
+          "sets": 3,
+          "repMin": 10,
+          "repMax": 15,
+          "startKg": 5,
+          "restSec": null,
+          "supersetWithNext": true,
+          "optional": false
+        },
+        {
+          "exerciseId": "reverse-pec-deck",
+          "sets": 3,
+          "repMin": 12,
+          "repMax": 15,
+          "startKg": 25,
+          "restSec": 75,
+          "supersetWithNext": false,
+          "optional": false
+        }
+      ]
+    },
+    {
+      "id": "limbs-a",
+      "name": "Limbs A",
+      "kind": "limbs",
+      "image": "02_limbs-a.webp",
+      "optionalInCycle": false,
+      "items": [
+        {
+          "exerciseId": "bayesian-curl",
+          "sets": 3,
+          "repMin": 10,
+          "repMax": 12,
+          "startKg": 8,
+          "restSec": null,
+          "supersetWithNext": true,
+          "optional": false
+        },
+        {
+          "exerciseId": "overhead-trizeps",
+          "sets": 3,
+          "repMin": 10,
+          "repMax": 12,
+          "startKg": 17,
+          "restSec": 90,
+          "supersetWithNext": false,
+          "optional": false
+        },
+        {
+          "exerciseId": "preacher-curl",
+          "sets": 3,
+          "repMin": 8,
+          "repMax": 12,
+          "startKg": 35,
+          "restSec": null,
+          "supersetWithNext": true,
+          "optional": false
+        },
+        {
+          "exerciseId": "trizeps-pushdown",
+          "sets": 3,
+          "repMin": 10,
+          "repMax": 15,
+          "startKg": 20,
+          "restSec": 90,
+          "supersetWithNext": false,
+          "optional": false
+        },
+        {
+          "exerciseId": "kabel-seitheben",
+          "sets": 2,
+          "repMin": 12,
+          "repMax": 15,
+          "startKg": 5,
+          "restSec": 60,
+          "supersetWithNext": false,
+          "optional": false
+        },
+        {
+          "exerciseId": "beinpresse",
+          "sets": 3,
+          "repMin": 8,
+          "repMax": 12,
+          "startKg": 100,
+          "restSec": 120,
+          "supersetWithNext": false,
+          "optional": false
+        },
+        {
+          "exerciseId": "sitzender-beinbeuger",
+          "sets": 2,
+          "repMin": 10,
+          "repMax": 12,
+          "startKg": 35,
+          "restSec": null,
+          "supersetWithNext": true,
+          "optional": false
+        },
+        {
+          "exerciseId": "tibialis-raises",
+          "sets": 2,
+          "repMin": 15,
+          "repMax": 20,
+          "startKg": null,
+          "restSec": 60,
+          "supersetWithNext": false,
+          "optional": false
+        },
+        {
+          "exerciseId": "kabel-crunch",
+          "sets": 2,
+          "repMin": 10,
+          "repMax": 15,
+          "startKg": 30,
+          "restSec": 60,
+          "supersetWithNext": false,
+          "optional": true
+        }
+      ]
+    },
+    {
+      "id": "torso-b",
+      "name": "Torso B",
+      "kind": "torso",
+      "image": "03_torso-b.webp",
+      "optionalInCycle": false,
+      "items": [
+        {
+          "exerciseId": "flachbank-kurzhantel",
+          "sets": 3,
+          "repMin": 8,
+          "repMax": 12,
+          "startKg": 22,
+          "restSec": 150,
+          "supersetWithNext": false,
+          "optional": false
+        },
+        {
+          "exerciseId": "einarmiger-latzug",
+          "sets": 3,
+          "repMin": 10,
+          "repMax": 12,
+          "startKg": 15,
+          "restSec": 90,
+          "supersetWithNext": false,
+          "optional": false
+        },
+        {
+          "exerciseId": "schulterdruecken-maschine",
+          "sets": 2,
+          "repMin": 8,
+          "repMax": 12,
+          "startKg": 30,
+          "restSec": 120,
+          "supersetWithNext": false,
+          "optional": false
+        },
+        {
+          "exerciseId": "kabelrudern-breit",
+          "sets": 3,
+          "repMin": 10,
+          "repMax": 12,
+          "startKg": 20,
+          "restSec": 120,
+          "supersetWithNext": false,
+          "optional": false
+        },
+        {
+          "exerciseId": "pec-deck",
+          "sets": 3,
+          "repMin": 12,
+          "repMax": 15,
+          "startKg": 35,
+          "restSec": 90,
+          "supersetWithNext": false,
+          "optional": false
+        },
+        {
+          "exerciseId": "seitheben",
+          "sets": 3,
+          "repMin": 12,
+          "repMax": 20,
+          "startKg": 30,
+          "restSec": 75,
+          "supersetWithNext": false,
+          "optional": false
+        }
+      ]
+    },
+    {
+      "id": "limbs-b",
+      "name": "Limbs B",
+      "kind": "limbs",
+      "image": "04_limbs-b.webp",
+      "optionalInCycle": true,
+      "items": [
+        {
+          "exerciseId": "hackenschmidt",
+          "sets": 3,
+          "repMin": 6,
+          "repMax": 10,
+          "startKg": 50,
+          "restSec": 180,
+          "supersetWithNext": false,
+          "optional": false
+        },
+        {
+          "exerciseId": "sitzender-beinbeuger",
+          "sets": 3,
+          "repMin": 10,
+          "repMax": 12,
+          "startKg": 35,
+          "restSec": 90,
+          "supersetWithNext": false,
+          "optional": false
+        },
+        {
+          "exerciseId": "beinstrecker",
+          "sets": 2,
+          "repMin": 10,
+          "repMax": 15,
+          "startKg": 30,
+          "restSec": 90,
+          "supersetWithNext": false,
+          "optional": false
+        },
+        {
+          "exerciseId": "wadenheben",
+          "sets": 3,
+          "repMin": 10,
+          "repMax": 15,
+          "startKg": 60,
+          "restSec": null,
+          "supersetWithNext": true,
+          "optional": false
+        },
+        {
+          "exerciseId": "tibialis-raises",
+          "sets": 2,
+          "repMin": 15,
+          "repMax": 20,
+          "startKg": null,
+          "restSec": 60,
+          "supersetWithNext": false,
+          "optional": false
+        },
+        {
+          "exerciseId": "kabel-curl",
+          "sets": 2,
+          "repMin": 10,
+          "repMax": 15,
+          "startKg": 15,
+          "restSec": null,
+          "supersetWithNext": true,
+          "optional": false
+        },
+        {
+          "exerciseId": "overhead-trizeps",
+          "sets": 2,
+          "repMin": 10,
+          "repMax": 15,
+          "startKg": 15,
+          "restSec": 60,
+          "supersetWithNext": false,
+          "optional": false
+        },
+        {
+          "exerciseId": "haengendes-beinheben",
+          "sets": 2,
+          "repMin": 10,
+          "repMax": 15,
+          "startKg": null,
+          "restSec": 60,
+          "supersetWithNext": false,
+          "optional": true
+        }
+      ]
+    }
+  ]
+}

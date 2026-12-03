@@ -1,0 +1,54 @@
+{
+  "sessions": [
+    {
+      "date": "2026-12-02",
+      "workoutId": "torso-a",
+      "partial": true,
+      "entries": [
+        {
+          "exerciseId": "iso-lateral-druecken",
+          "sets": [
+            {
+              "kg": 60,
+              "reps": 8
+            },
+            {
+              "kg": 60,
+              "reps": 6
+            },
+            {
+              "kg": 60,
+              "reps": 6
+            }
+          ]
+        },
+        {
+          "exerciseId": "latzug",
+          "sets": [
+            {
+              "kg": 28.5,
+              "reps": 10
+            },
+            {
+              "kg": 28.5,
+              "reps": 9
+            },
+            {
+              "kg": 28.5,
+              "reps": 8
+            }
+          ]
+        },
+        {
+          "exerciseId": "schraege-brustpresse",
+          "sets": [
+            {
+              "kg": 65,
+              "reps": 5
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
