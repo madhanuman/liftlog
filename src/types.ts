@@ -1,0 +1,108 @@
+export interface Focus {
+  x: number; // %
+  y: number; // %
+}
+
+export interface Exercise {
+  id: string;
+  name: string;
+  short?: string;
+  muscle: string;
+  /** Datei unter images/app/ oder Pfad relativ zu images/ (z.B. custom/latzug.webp) */
+  image: string | null;
+  focus?: Focus | null;
+  stepKg: number;
+  bodyweight: boolean;
+  custom?: boolean;
+}
+
+export interface PlanItem {
+  exerciseId: string;
+  sets: number;
+  repMin: number;
+  repMax: number;
+  startKg: number | null;
+  restSec: number | null;
+  supersetWithNext: boolean;
+  optional: boolean;
+}
+
+export interface Workout {
+  id: string;
+  name: string;
+  kind: string;
+  image: string | null;
+  focus?: Focus | null;
+  optionalInCycle: boolean;
+  items: PlanItem[];
+}
+
+export interface Plan {
+  version: number;
+  cycle: string[];
+  finishImage: string | null;
+  exercises: Exercise[];
+  workouts: Workout[];
+  updatedAt?: string;
+}
+
+export interface SetLog {
+  kg: number | null;
+  reps: number;
+}
+
+export interface Entry {
+  exerciseId: string;
+  sets: SetLog[];
+  skipped?: boolean;
+  /** Planwerte zum Zeitpunkt der Einheit */
+  plannedSets?: number;
+  repMin?: number;
+  repMax?: number;
+}
+
+export interface Session {
+  id: string;
+  date: string; // YYYY-MM-DD (lokal)
+  workoutId: string;
+  workoutName?: string;
+  startedAt?: number | null;
+  endedAt?: number | null;
+  durationSec?: number | null;
+  partial?: boolean;
+  plannedCount?: number;
+  entries: Entry[];
+  updatedAt?: string;
+}
+
+export interface Settings {
+  userName: string;
+  autoRest: boolean;
+  sound: boolean;
+  keepAwake: boolean;
+  defaultRestSec: number;
+  defaultStepKg: number;
+  repo: string;
+  /** Session-ID, nach der die optionale Einheit übersprungen wurde */
+  cycleSkipAfter?: string | null;
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  userName: 'Sakin',
+  autoRest: true,
+  sound: true,
+  keepAwake: true,
+  defaultRestSec: 120,
+  defaultStepKg: 2.5,
+  repo: 'madhanuman/liftlog-data',
+  cycleSkipAfter: null,
+};
+
+export interface BackupFile {
+  app: 'liftlog';
+  schema: 1;
+  updatedAt: string;
+  plan: Plan;
+  settings: Omit<Settings, never>;
+  sessions: Session[];
+}
