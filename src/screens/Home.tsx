@@ -11,6 +11,7 @@ import { fmtClock, fmtDateRel } from '../lib/format';
 import { currentIndex } from '../lib/active';
 import { unlockAudio } from '../lib/sound';
 import type { Workout } from '../types';
+import { C, TONE } from '../theme';
 
 export function Home() {
   const app = useApp();
@@ -89,7 +90,7 @@ export function Home() {
         <h1 style={{ position: 'relative', margin: '20px 0 20px', fontSize: 30, lineHeight: 1.12, fontWeight: 600, letterSpacing: -1 }}>
           Hey {settings.userName}
           <br />
-          <span style={{ color: '#6E7D74' }}>{active ? `${active.workoutName} läuft noch` : hero ? (hero.id === nextId ? `heute ist ${hero.name} dran` : `heute machst du ${hero.name}`) : 'leg einen Plan an'}</span>
+          <span style={{ color: C.text3 }}>{active ? `${active.workoutName} läuft noch` : hero ? (hero.id === nextId ? `heute ist ${hero.name} dran` : `heute machst du ${hero.name}`) : 'leg einen Plan an'}</span>
         </h1>
 
         {hero && (
@@ -97,28 +98,28 @@ export function Home() {
             <div className="g" style={{ position: 'absolute', left: 10, right: 10, bottom: 10, borderRadius: 24, padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
               <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 }}>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
-                  <span style={{ fontSize: 12, fontWeight: 600, color: '#56655C' }}>{heroLabel}</span>
+                  <span style={{ fontSize: 12, fontWeight: 600, color: C.text2 }}>{heroLabel}</span>
                   <span style={{ fontSize: 26, fontWeight: 700, letterSpacing: -0.8 }}>{hero.name}</span>
-                  <span style={{ fontSize: 13, fontWeight: 500, color: '#56655C' }}>{heroMeta}</span>
+                  <span style={{ fontSize: 13, fontWeight: 500, color: C.text2 }}>{heroMeta}</span>
                 </div>
                 <button
                   className="a"
                   aria-label={active ? 'Training fortsetzen' : 'Training starten'}
                   onClick={() => void start()}
-                  style={{ display: 'flex', alignItems: 'center', gap: 8, height: 52, padding: '0 20px 0 16px', borderRadius: 999, background: '#0E1A14', color: '#FFFFFF', fontSize: 15, fontWeight: 600, flexShrink: 0 }}
+                  style={{ display: 'flex', alignItems: 'center', gap: 8, height: 52, padding: '0 20px 0 16px', borderRadius: 999, background: C.ink, color: C.white, fontSize: 15, fontWeight: 600, flexShrink: 0 }}
                 >
-                  <PlayIcon size={18} color="#D6FF3D" />
+                  <PlayIcon size={18} color={C.lime} />
                   {active ? 'Weiter' : 'Start'}
                 </button>
               </div>
               {summary && (
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  {summary.up > 0 && <span className="chip" style={{ background: '#D6FF3D' }}>↑ {summary.up} steigern</span>}
-                  {summary.down > 0 && <span className="chip" style={{ background: '#FFE1D1', color: '#A33A0C' }}>↓ {summary.down} reduzieren</span>}
-                  {summary.hold > 0 && <span className="chip" style={{ background: 'rgba(14,26,20,.06)', color: '#3E4D45' }}>{summary.hold} halten</span>}
-                  {summary.fresh > 0 && <span className="chip" style={{ background: 'rgba(14,26,20,.06)', color: '#3E4D45' }}>{summary.fresh} neu</span>}
+                  {summary.up > 0 && <span className="chip" style={TONE.up}>↑ {summary.up} steigern</span>}
+                  {summary.down > 0 && <span className="chip" style={TONE.down}>↓ {summary.down} reduzieren</span>}
+                  {summary.hold > 0 && <span className="chip" style={TONE.hold}>{summary.hold} halten</span>}
+                  {summary.fresh > 0 && <span className="chip" style={TONE.hold}>{summary.fresh} neu</span>}
                   {!active && hero.id === nextId && afterSkip && (
-                    <button className="chip a" onClick={() => void skipOptionalInCycle().then(() => setPicked(null))} style={{ background: 'transparent', color: '#0E1A14', boxShadow: 'inset 0 0 0 1.5px rgba(14,26,20,.2)' }}>
+                    <button className="chip a" onClick={() => void skipOptionalInCycle().then(() => setPicked(null))} style={{ background: 'transparent', color: C.ink, boxShadow: 'inset 0 0 0 1.5px rgba(14,26,20,.2)' }}>
                       Überspringen → {afterSkip.name}
                     </button>
                   )}
@@ -130,20 +131,20 @@ export function Home() {
 
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', margin: '24px 0 12px' }}>
           <span style={{ fontSize: 16, fontWeight: 700 }}>Zyklus</span>
-          <span style={{ fontSize: 13, fontWeight: 600, color: '#56655C' }}>Einheit wählen</span>
+          <span style={{ fontSize: 13, fontWeight: 600, color: C.text2 }}>Einheit wählen</span>
         </div>
 
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
           {cycle.map((w) => {
             const sel = w.id === hero?.id;
             return (
-              <button key={w.id} className="a" onClick={() => void pick(w.id)} aria-pressed={sel} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, color: sel ? '#0E1A14' : '#3E4D45' }}>
+              <button key={w.id} className="a" onClick={() => void pick(w.id)} aria-pressed={sel} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, color: sel ? C.ink : C.ink2 }}>
                 {sel ? (
-                  <span style={{ width: 62, height: 62, borderRadius: 999, padding: 3, boxSizing: 'border-box', border: '3px solid #0E1A14', display: 'block' }}>
+                  <span style={{ width: 62, height: 62, borderRadius: 999, padding: 3, boxSizing: 'border-box', border: `3px solid ${C.ink}`, display: 'block' }}>
                     <Img file={w.image} focus={w.focus} style={{ width: '100%', height: '100%', borderRadius: 999 }} />
                   </span>
                 ) : w.optionalInCycle ? (
-                  <span style={{ width: 62, height: 62, borderRadius: 999, padding: 3, boxSizing: 'border-box', border: '2px dashed #8E9C93', display: 'block' }}>
+                  <span style={{ width: 62, height: 62, borderRadius: 999, padding: 3, boxSizing: 'border-box', border: `2px dashed ${C.text4}`, display: 'block' }}>
                     <Img file={w.image} focus={w.focus} style={{ width: '100%', height: '100%', borderRadius: 999, opacity: 0.7 }} />
                   </span>
                 ) : (
@@ -153,7 +154,7 @@ export function Home() {
               </button>
             );
           })}
-          <button className="a" onClick={() => setFreeOpen(true)} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, color: '#3E4D45' }}>
+          <button className="a" onClick={() => setFreeOpen(true)} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, color: C.ink2 }}>
             <span className="g" style={{ width: 62, height: 62, borderRadius: 999, display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box' }}>
               <Icon name="plus" size={22} />
             </span>
@@ -167,20 +168,20 @@ export function Home() {
             <Img file={lastWorkout?.image} focus={lastWorkout?.focus} style={{ width: 56, height: 56, borderRadius: 18, flexShrink: 0 }} />
             <div style={{ display: 'flex', flexDirection: 'column', gap: 2, flexGrow: 1 }}>
               <span style={{ fontSize: 15, fontWeight: 700 }}>{lastWorkout?.name ?? last.workoutName}</span>
-              <span style={{ fontSize: 13, fontWeight: 500, color: '#56655C' }}>
+              <span style={{ fontSize: 13, fontWeight: 500, color: C.text2 }}>
                 {fmtDateRel(last.date)} · {lastDone} von {lastTotal} Übungen
               </span>
             </div>
             <svg width="40" height="40" viewBox="0 0 40 40" role="img" aria-label={`${pct} Prozent erledigt`} style={{ flexShrink: 0 }}>
               <circle cx="20" cy="20" r="16" fill="none" stroke="rgba(14,26,20,.1)" strokeWidth="4" />
-              <circle cx="20" cy="20" r="16" fill="none" stroke="#0E1A14" strokeWidth="4" strokeLinecap="round" pathLength={100} strokeDasharray={`${pct} 100`} transform="rotate(-90 20 20)" />
-              <text x="20" y="24" textAnchor="middle" fontSize={pct === 100 ? 9 : 10} fontWeight="700" fill="#0E1A14" fontFamily="Plus Jakarta Sans, sans-serif">
+              <circle cx="20" cy="20" r="16" fill="none" stroke={C.ink} strokeWidth="4" strokeLinecap="round" pathLength={100} strokeDasharray={`${pct} 100`} transform="rotate(-90 20 20)" />
+              <text x="20" y="24" textAnchor="middle" fontSize={pct === 100 ? 9 : 10} fontWeight="700" fill={C.ink} fontFamily="Plus Jakarta Sans, sans-serif">
                 {pct}%
               </text>
             </svg>
           </button>
         ) : (
-          <div className="g" style={{ borderRadius: 24, padding: '18px 16px', fontSize: 14, fontWeight: 500, color: '#56655C' }}>Noch keine Einheit geloggt. Tipp auf Start.</div>
+          <div className="g" style={{ borderRadius: 24, padding: '18px 16px', fontSize: 14, fontWeight: 500, color: C.text2 }}>Noch keine Einheit geloggt. Tipp auf Start.</div>
         )}
       </div>
 
@@ -198,12 +199,12 @@ export function Home() {
                   setFreeOpen(false);
                   void pick(w.id);
                 }}
-                style={w.id === hero?.id ? { background: '#FFFFFF', border: '2px solid #0E1A14' } : { background: 'rgba(255,255,255,.55)', border: '2px solid transparent' }}
+                style={w.id === hero?.id ? { background: C.white, border: `2px solid ${C.ink}` } : { background: 'rgba(255,255,255,.55)', border: '2px solid transparent' }}
               >
                 <Img file={w.image} focus={w.focus} style={{ width: 56, height: 56, borderRadius: 18, flexShrink: 0 }} />
                 <span style={{ display: 'flex', flexDirection: 'column', gap: 2, flexGrow: 1, minWidth: 0 }}>
                   <span style={{ fontSize: 15, fontWeight: 700 }}>{w.name}</span>
-                  <span style={{ fontSize: 13, fontWeight: 500, color: '#56655C' }}>
+                  <span style={{ fontSize: 13, fontWeight: 500, color: C.text2 }}>
                     {w.items.length} Übungen · ca. {estimateMinutes(w, settings.defaultRestSec)} Min{w.id === nextId ? ' · im Zyklus dran' : ''}
                   </span>
                 </span>

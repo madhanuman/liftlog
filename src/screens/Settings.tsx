@@ -12,6 +12,7 @@ import { shareOrDownload } from '../lib/download';
 import { fmtDateLong, fmtRelTime, fmtRest, localDate } from '../lib/format';
 import { keepAwake } from '../lib/wakelock';
 import type { Settings as S } from '../types';
+import { C } from '../theme';
 
 function expiryLabel(exp: string | null): string {
   if (!exp) return '';
@@ -112,45 +113,45 @@ export function Settings() {
   };
 
   const steps = ['1.25', '2.5', '5'];
-  const dataBtn = { height: 64, borderRadius: 20, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4, cursor: 'pointer', color: '#0E1A14', fontSize: 13, fontWeight: 700 } as const;
+  const dataBtn = { height: 64, borderRadius: 20, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4, cursor: 'pointer', color: C.ink, fontSize: 13, fontWeight: 700 } as const;
 
   return (
     <div className="screen grad55">
       <div className="scroll">
         <h1 style={{ margin: '0 0 16px', fontSize: 30, lineHeight: 1.1, fontWeight: 700, letterSpacing: -1 }}>Einstellungen</h1>
 
-        <div style={{ borderRadius: 28, padding: 16, background: '#0E1A14', color: '#FFFFFF', display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div style={{ borderRadius: 28, padding: 16, background: C.ink, color: C.white, display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <span style={{ width: 44, height: 44, borderRadius: 999, background: bad ? '#FFE1D1' : '#D6FF3D', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-              <Icon name={icon} sw={2.2} color={bad ? '#A33A0C' : '#0E1A14'} />
+            <span style={{ width: 44, height: 44, borderRadius: 999, background: bad ? C.downBg : C.lime, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+              <Icon name={icon} sw={2.2} color={bad ? C.down : C.ink} />
             </span>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 2, flexGrow: 1, minWidth: 0 }}>
               <span style={{ fontSize: 15, fontWeight: 700 }}>{title}</span>
-              <span style={{ fontSize: 13, fontWeight: 500, color: '#B9C6BE' }}>{sub}</span>
+              <span style={{ fontSize: 13, fontWeight: 500, color: C.onDark2 }}>{sub}</span>
             </div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingTop: 12, borderTop: '1px solid rgba(255,255,255,.12)' }}>
-            <span style={{ fontSize: 13, fontWeight: 500, color: '#B9C6BE', minWidth: 0 }}>
+            <span style={{ fontSize: 13, fontWeight: 500, color: C.onDark2, minWidth: 0 }}>
               {token ? `Token ••••${token.slice(-4)}${expiryLabel(backup.tokenExpires)}` : 'Kein Token'}
             </span>
             <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
               {token ? (
                 <>
-                  <button className="btn2" onClick={() => setTokenOpen(true)} style={{ background: 'rgba(255,255,255,.12)', color: '#FFFFFF', padding: '0 14px' }}>
+                  <button className="btn2" onClick={() => setTokenOpen(true)} style={{ background: 'rgba(255,255,255,.12)', color: C.white, padding: '0 14px' }}>
                     Ändern
                   </button>
                   {backup.state === 'conflict' ? (
-                    <button className="btn2" onClick={() => void conflict()} style={{ background: '#D6FF3D', color: '#0E1A14', padding: '0 14px' }}>
+                    <button className="btn2" onClick={() => void conflict()} style={{ background: C.lime, color: C.ink, padding: '0 14px' }}>
                       Lösen
                     </button>
                   ) : (
-                    <button className="btn2" disabled={backup.state === 'saving'} onClick={() => void backupNow()} style={{ background: '#D6FF3D', color: '#0E1A14', padding: '0 14px' }}>
+                    <button className="btn2" disabled={backup.state === 'saving'} onClick={() => void backupNow()} style={{ background: C.lime, color: C.ink, padding: '0 14px' }}>
                       Sichern
                     </button>
                   )}
                 </>
               ) : (
-                <button className="btn2" onClick={() => setTokenOpen(true)} style={{ background: '#D6FF3D', color: '#0E1A14', padding: '0 14px' }}>
+                <button className="btn2" onClick={() => setTokenOpen(true)} style={{ background: C.lime, color: C.ink, padding: '0 14px' }}>
                   Einrichten
                 </button>
               )}
@@ -165,7 +166,7 @@ export function Settings() {
               <div key={t.key} className="set" style={i ? { borderTop: '1px solid rgba(14,26,20,.07)' } : undefined}>
                 <span style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
                   <span style={{ fontSize: 15, fontWeight: 600 }}>{t.name}</span>
-                  <span style={{ fontSize: 12, fontWeight: 500, color: '#6E7D74' }}>{t.hint}</span>
+                  <span style={{ fontSize: 12, fontWeight: 500, color: C.text3 }}>{t.hint}</span>
                 </span>
                 <Switch
                   on={!!settings[t.key]}
@@ -201,7 +202,7 @@ export function Settings() {
                       key={v}
                       aria-pressed={on}
                       onClick={() => void updateSettings({ defaultStepKg: Number(v) })}
-                      style={{ height: 38, minWidth: 48, padding: '0 10px', borderRadius: 999, border: 0, fontSize: 13, fontWeight: 700, cursor: 'pointer', ...(on ? { background: '#0E1A14', color: '#FFFFFF' } : { background: 'transparent', color: '#3E4D45' }) }}
+                      style={{ height: 38, minWidth: 48, padding: '0 10px', borderRadius: 999, border: 0, fontSize: 13, fontWeight: 700, cursor: 'pointer', ...(on ? { background: C.ink, color: C.white } : { background: 'transparent', color: C.ink2 }) }}
                     >
                       {v}
                     </button>
@@ -228,7 +229,7 @@ export function Settings() {
               JSON
             </button>
           </div>
-          <button className="g btn2" onClick={() => fileRef.current?.click()} style={{ marginTop: 8, width: '100%', justifyContent: 'center', height: 52, borderRadius: 20, color: '#0E1A14' }}>
+          <button className="g btn2" onClick={() => fileRef.current?.click()} style={{ marginTop: 8, width: '100%', justifyContent: 'center', height: 52, borderRadius: 20, color: C.ink }}>
             <Icon name="upload" size={18} />
             JSON importieren
           </button>
@@ -243,7 +244,7 @@ export function Settings() {
               if (f) void importJson(f);
             }}
           />
-          <p style={{ margin: '14px 4px 0', fontSize: 12, fontWeight: 500, color: '#6E7D74', lineHeight: 1.45 }}>
+          <p style={{ margin: '14px 4px 0', fontSize: 12, fontWeight: 500, color: C.text3, lineHeight: 1.45 }}>
             {sessions.length} {sessions.length === 1 ? 'Einheit' : 'Einheiten'} im Verlauf · {plan.workouts.length} im Plan · {plan.exercises.length} {plan.exercises.length === 1 ? 'Übung' : 'Übungen'} im Katalog
           </p>
         </div>
@@ -263,7 +264,7 @@ export function Settings() {
                 setTokenOpen(false);
                 setToast('Token entfernt');
               }}
-              style={{ fontSize: 13, fontWeight: 600, color: '#A33A0C', padding: '4px', textAlign: 'left' }}
+              style={{ fontSize: 13, fontWeight: 600, color: C.down, padding: '4px', textAlign: 'left' }}
             >
               Token von diesem Gerät entfernen
             </button>

@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
+import { C } from '../theme';
 
 const P: Record<string, ReactNode> = {
   cloudCheck: (<><path d="m17 15-5.5 5.5L9 18" /><path d="M5 17.7A7 7 0 1 1 15.7 10h1.8a4.5 4.5 0 0 1 1.5 8.7" /></>),
@@ -49,7 +50,7 @@ export function Icon({ name, size = 20, sw = 2, color = 'currentColor', style }:
   );
 }
 
-export function PlayIcon({ size = 22, color = '#0E1A14' }: { size?: number; color?: string }) {
+export function PlayIcon({ size = 22, color = C.ink }: { size?: number; color?: string }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill={color} aria-hidden="true">
       <path d="M7 4.5v15l12-7.5z" />
@@ -57,7 +58,7 @@ export function PlayIcon({ size = 22, color = '#0E1A14' }: { size?: number; colo
   );
 }
 
-export function PauseIcon({ size = 24, color = '#D6FF3D' }: { size?: number; color?: string }) {
+export function PauseIcon({ size = 24, color = C.lime }: { size?: number; color?: string }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill={color} aria-hidden="true">
       <rect x="6" y="4" width="4" height="16" rx="1.5" />

@@ -7,6 +7,7 @@ import { exById } from '../lib/planUtil';
 import { baseName, fmtDateLong, fmtDuration, fmtKg, parseKg, repRange } from '../lib/format';
 import { setCount, volume } from '../lib/sessions';
 import type { Session, SetLog } from '../types';
+import { C } from '../theme';
 
 function NumInput({ value, onCommit, label, decimals }: { value: string; onCommit: (t: string) => void; label: string; decimals?: boolean }) {
   const [v, setV] = useState(value);
@@ -65,7 +66,7 @@ export function SessionDetail({ id }: { id: string }) {
             ['Sätze', String(setCount(s))],
           ].map(([label, value]) => (
             <div key={label} className="g" style={{ borderRadius: 22, padding: 12, display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
-              <span style={{ fontSize: 12, fontWeight: 600, color: '#56655C' }}>{label}</span>
+              <span style={{ fontSize: 12, fontWeight: 600, color: C.text2 }}>{label}</span>
               <span className="dot" style={{ fontSize: value.length > 5 ? 24 : 28 }}>
                 {value}
               </span>
@@ -73,7 +74,7 @@ export function SessionDetail({ id }: { id: string }) {
           ))}
         </div>
 
-        <p style={{ margin: '18px 4px 8px', fontSize: 12, fontWeight: 700, color: '#56655C' }}>Sätze · antippen zum Korrigieren</p>
+        <p style={{ margin: '18px 4px 8px', fontSize: 12, fontWeight: 700, color: C.text2 }}>Sätze · antippen zum Korrigieren</p>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {s.entries.map((e, ei) => {
             const ex = exById(plan, e.exerciseId);
@@ -82,15 +83,15 @@ export function SessionDetail({ id }: { id: string }) {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
                   <span style={{ fontSize: 15, fontWeight: 700 }}>{baseName(ex)}</span>
                   {e.repMin != null && e.repMax != null && (
-                    <span style={{ fontSize: 12, fontWeight: 600, color: '#6E7D74', whiteSpace: 'nowrap' }}>
+                    <span style={{ fontSize: 12, fontWeight: 600, color: C.text3, whiteSpace: 'nowrap' }}>
                       {e.plannedSets ?? e.sets.length} × {repRange({ repMin: e.repMin, repMax: e.repMax })}
                     </span>
                   )}
                 </div>
-                {e.skipped && !e.sets.length && <span style={{ fontSize: 13, fontWeight: 500, color: '#6E7D74' }}>übersprungen</span>}
+                {e.skipped && !e.sets.length && <span style={{ fontSize: 13, fontWeight: 500, color: C.text3 }}>übersprungen</span>}
                 {e.sets.map((set, si) => (
                   <div key={si} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <span style={{ width: 52, fontSize: 13, fontWeight: 600, color: '#56655C' }}>Satz {si + 1}</span>
+                    <span style={{ width: 52, fontSize: 13, fontWeight: 600, color: C.text2 }}>Satz {si + 1}</span>
                     <NumInput
                       label={`Satz ${si + 1} kg`}
                       decimals
@@ -101,7 +102,7 @@ export function SessionDetail({ id }: { id: string }) {
                         update(ei, (sets) => sets.map((x, i) => (i === si ? { ...x, kg } : x)));
                       }}
                     />
-                    <span style={{ fontSize: 12, fontWeight: 600, color: '#6E7D74' }}>kg</span>
+                    <span style={{ fontSize: 12, fontWeight: 600, color: C.text3 }}>kg</span>
                     <NumInput
                       label={`Satz ${si + 1} Wiederholungen`}
                       value={String(set.reps)}
@@ -111,7 +112,7 @@ export function SessionDetail({ id }: { id: string }) {
                         update(ei, (sets) => sets.map((x, i) => (i === si ? { ...x, reps } : x)));
                       }}
                     />
-                    <span style={{ fontSize: 12, fontWeight: 600, color: '#6E7D74', flexGrow: 1 }}>Wdh.</span>
+                    <span style={{ fontSize: 12, fontWeight: 600, color: C.text3, flexGrow: 1 }}>Wdh.</span>
                     <button className="cb a" aria-label={`Satz ${si + 1} löschen`} onClick={() => update(ei, (sets) => sets.filter((_, i) => i !== si))} style={{ background: 'rgba(14,26,20,.06)' }}>
                       <Icon name="close" size={16} sw={2.2} />
                     </button>
@@ -129,7 +130,7 @@ export function SessionDetail({ id }: { id: string }) {
           })}
         </div>
 
-        <button className="btn2 a" onClick={() => void remove()} style={{ marginTop: 18, background: '#FFE1D1', color: '#A33A0C', justifyContent: 'center', width: '100%', height: 52 }}>
+        <button className="btn2 a" onClick={() => void remove()} style={{ marginTop: 18, background: C.downBg, color: C.down, justifyContent: 'center', width: '100%', height: 52 }}>
           <Icon name="trash" size={18} /> Einheit löschen
         </button>
       </div>

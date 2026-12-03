@@ -3,6 +3,7 @@ import { Icon } from './Icon';
 import { PrimaryButton } from './ui';
 import { connect, type ConnectResult } from '../data/connect';
 import { GitHubError } from '../data/github';
+import { C } from '../theme';
 
 interface Props {
   initialRepo: string;
@@ -43,7 +44,7 @@ export function TokenForm({ initialRepo, onConnected, cta = 'Verbindung testen' 
         <input type="text" autoComplete="off" autoCapitalize="off" spellCheck={false} value={repo} onChange={(e) => setRepo(e.target.value)} />
       </label>
       {error && (
-        <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', padding: '10px 14px', borderRadius: 18, background: '#FFE1D1', color: '#A33A0C', fontSize: 13, fontWeight: 600, lineHeight: 1.4 }}>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', padding: '10px 14px', borderRadius: 18, background: C.downBg, color: C.down, fontSize: 13, fontWeight: 600, lineHeight: 1.4 }}>
           <Icon name="alert" size={16} style={{ flexShrink: 0, marginTop: 1 }} />
           {error}
         </div>
@@ -51,11 +52,11 @@ export function TokenForm({ initialRepo, onConnected, cta = 'Verbindung testen' 
       <PrimaryButton icon="key" onClick={() => void test()} disabled={busy || token.trim().length < 10 || !repo.includes('/')}>
         {busy ? 'Prüfe …' : cta}
       </PrimaryButton>
-      <button className="a" onClick={() => setHelp(!help)} style={{ fontSize: 13, fontWeight: 600, color: '#56655C', padding: '6px 4px', textAlign: 'left' }}>
+      <button className="a" onClick={() => setHelp(!help)} style={{ fontSize: 13, fontWeight: 600, color: C.text2, padding: '6px 4px', textAlign: 'left' }}>
         {help ? 'Anleitung ausblenden' : 'Wie erstelle ich den Token?'}
       </button>
       {help && (
-        <ol style={{ margin: 0, paddingLeft: 20, fontSize: 13, fontWeight: 500, color: '#3E4D45', lineHeight: 1.5, display: 'flex', flexDirection: 'column', gap: 4 }}>
+        <ol style={{ margin: 0, paddingLeft: 20, fontSize: 13, fontWeight: 500, color: C.ink2, lineHeight: 1.5, display: 'flex', flexDirection: 'column', gap: 4 }}>
           <li>github.com → Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token</li>
           <li>Repository access: «Only select repositories» → liftlog-data</li>
           <li>Permissions → Repository permissions → Contents: Read and write</li>

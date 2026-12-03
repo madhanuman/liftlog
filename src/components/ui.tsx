@@ -5,6 +5,7 @@ import { getState, startWorkout, useApp } from '../state/store';
 import { nextWorkoutId } from '../lib/sessions';
 import { unlockAudio } from '../lib/sound';
 import type { BackupStatus } from '../data/backup';
+import { C } from '../theme';
 
 /* ---------- Navigation ---------- */
 
@@ -34,7 +35,7 @@ export function Nav({ active }: { active: 'home' | 'verlauf' | 'einstellungen' }
       <div className="g" style={{ display: 'flex', alignItems: 'center', gap: 4, padding: 6, borderRadius: 999, boxShadow: '0 8px 30px rgba(14,26,20,.08)' }}>
         {TABS.map((t) =>
           t.id === active ? (
-            <span key={t.id} aria-current="page" style={{ display: 'flex', alignItems: 'center', gap: 8, height: 44, padding: '0 18px 0 14px', borderRadius: 999, background: '#0E1A14', color: '#FFFFFF', fontSize: 14, fontWeight: 600 }}>
+            <span key={t.id} aria-current="page" style={{ display: 'flex', alignItems: 'center', gap: 8, height: 44, padding: '0 18px 0 14px', borderRadius: 999, background: C.ink, color: C.white, fontSize: 14, fontWeight: 600 }}>
               <Icon name={t.icon} sw={1.8} />
               {t.label}
             </span>
@@ -49,7 +50,7 @@ export function Nav({ active }: { active: 'home' | 'verlauf' | 'einstellungen' }
         className="a"
         aria-label={running ? 'Training fortsetzen' : 'Nächste Einheit starten'}
         onClick={() => void playNext()}
-        style={{ width: 58, height: 58, borderRadius: 999, background: '#D6FF3D', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 8px 30px rgba(14,26,20,.12)' }}
+        style={{ width: 58, height: 58, borderRadius: 999, background: C.lime, display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 8px 30px rgba(14,26,20,.12)' }}
       >
         <PlayIcon />
       </button>
@@ -62,17 +63,17 @@ export function Nav({ active }: { active: 'home' | 'verlauf' | 'einstellungen' }
 export function backupLabel(b: BackupStatus): { text: string; color: string; icon: IconName } {
   switch (b.state) {
     case 'ok':
-      return { text: 'Gesichert', color: '#2F6B4A', icon: 'cloudCheck' };
+      return { text: 'Gesichert', color: C.ok, icon: 'cloudCheck' };
     case 'saving':
-      return { text: 'Sichere …', color: '#56655C', icon: 'cloud' };
+      return { text: 'Sichere …', color: C.text2, icon: 'cloud' };
     case 'pending':
-      return { text: b.pending === 1 ? 'Nicht gesichert (1 Änderung)' : `Nicht gesichert (${b.pending} Änderungen)`, color: '#56655C', icon: 'cloud' };
+      return { text: b.pending === 1 ? 'Nicht gesichert (1 Änderung)' : `Nicht gesichert (${b.pending} Änderungen)`, color: C.text2, icon: 'cloud' };
     case 'conflict':
-      return { text: 'Backup-Konflikt', color: '#A33A0C', icon: 'alert' };
+      return { text: 'Backup-Konflikt', color: C.down, icon: 'alert' };
     case 'error':
-      return { text: 'Backup-Fehler', color: '#A33A0C', icon: 'alert' };
+      return { text: 'Backup-Fehler', color: C.down, icon: 'alert' };
     default:
-      return { text: 'Kein Backup', color: '#A33A0C', icon: 'alert' };
+      return { text: 'Kein Backup', color: C.down, icon: 'alert' };
   }
 }
 
@@ -105,7 +106,7 @@ export function Switch({ on, label, onChange }: { on: boolean; label: string; on
       aria-checked={on}
       aria-label={label}
       onClick={() => onChange(!on)}
-      style={on ? { background: '#0E1A14', justifyContent: 'flex-end' } : { background: 'rgba(14,26,20,.16)', justifyContent: 'flex-start' }}
+      style={on ? { background: C.ink, justifyContent: 'flex-end' } : { background: 'rgba(14,26,20,.16)', justifyContent: 'flex-start' }}
     >
       <span className="knob" />
     </button>
@@ -121,7 +122,7 @@ export function Seg<T extends string>({ value, options, onChange, label }: { val
           className="seg"
           aria-pressed={o.v === value}
           onClick={() => onChange(o.v)}
-          style={o.v === value ? { background: '#0E1A14', color: '#FFFFFF' } : { background: 'transparent', color: '#3E4D45' }}
+          style={o.v === value ? { background: C.ink, color: C.white } : { background: 'transparent', color: C.ink2 }}
         >
           {o.label}
         </button>
@@ -135,7 +136,7 @@ export function PrimaryButton({ children, onClick, icon = 'check', disabled, sty
     <button className="primary" onClick={onClick} disabled={disabled} style={style}>
       {icon && (
         <span className="ic">
-          <Icon name={icon} size={16} sw={icon === 'check' ? 3 : 2.6} color="#0E1A14" />
+          <Icon name={icon} size={16} sw={icon === 'check' ? 3 : 2.6} color={C.ink} />
         </span>
       )}
       {children}
@@ -158,7 +159,7 @@ export function SheetHead({ kicker, title, onClose }: { kicker?: string; title: 
   return (
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-        {kicker && <span style={{ fontSize: 13, fontWeight: 600, color: '#56655C' }}>{kicker}</span>}
+        {kicker && <span style={{ fontSize: 13, fontWeight: 600, color: C.text2 }}>{kicker}</span>}
         <h1 style={{ margin: 0, fontSize: 26, lineHeight: 1.12, fontWeight: 700, letterSpacing: -0.8 }}>{title}</h1>
       </div>
       <button className="cb g a" aria-label="Schliessen" onClick={onClose} style={{ flexShrink: 0, border: '1px solid rgba(255,255,255,.9)' }}>
@@ -181,10 +182,10 @@ export function Confirm({ opts, onDone }: { opts: ConfirmOptions; onDone: (ok: b
     <Sheet label={opts.title} onClose={() => onDone(false)}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         <h1 style={{ margin: 0, fontSize: 24, lineHeight: 1.15, fontWeight: 700, letterSpacing: -0.6 }}>{opts.title}</h1>
-        {opts.text && <p style={{ margin: 0, fontSize: 14, fontWeight: 500, color: '#56655C', lineHeight: 1.45 }}>{opts.text}</p>}
+        {opts.text && <p style={{ margin: 0, fontSize: 14, fontWeight: 500, color: C.text2, lineHeight: 1.45 }}>{opts.text}</p>}
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <button className="primary" onClick={() => onDone(true)} style={opts.danger ? { background: '#A33A0C' } : undefined}>
+        <button className="primary" onClick={() => onDone(true)} style={opts.danger ? { background: C.down } : undefined}>
           {opts.ok}
         </button>
         <button className="btn2 g" onClick={() => onDone(false)} style={{ justifyContent: 'center', height: 52 }}>
@@ -222,7 +223,7 @@ export function Toast({ text, onDone }: { text: string | null; onDone: () => voi
   if (!text) return null;
   return (
     <div className="toast" role="status">
-      <span className="chip" style={{ background: '#0E1A14', color: '#FFFFFF', padding: '10px 16px', fontSize: 14, whiteSpace: 'normal', textAlign: 'center' }}>
+      <span className="chip" style={{ background: C.ink, color: C.white, padding: '10px 16px', fontSize: 14, whiteSpace: 'normal', textAlign: 'center' }}>
         {text}
       </span>
     </div>
@@ -263,7 +264,7 @@ export function EditableNumber({
         onKeyDown={(e) => {
           if (e.key === 'Enter') e.currentTarget.blur();
         }}
-        style={{ ...style, width: '100%', border: 0, background: 'rgba(14,26,20,.05)', borderRadius: 12, outline: 'none', padding: 0, color: '#0E1A14' }}
+        style={{ ...style, width: '100%', border: 0, background: 'rgba(14,26,20,.05)', borderRadius: 12, outline: 'none', padding: 0, color: C.ink }}
       />
     );
   }

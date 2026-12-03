@@ -11,6 +11,7 @@ import { RELATED } from '../lib/catalog';
 import { baseName, fmtKg, shortName } from '../lib/format';
 import { sortSessionsDesc } from '../lib/sessions';
 import type { Exercise } from '../types';
+import { C } from '../theme';
 
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
@@ -76,18 +77,18 @@ export function Replace() {
         className="row"
         onClick={() => setSel(o.id)}
         aria-pressed={on}
-        style={on ? { background: '#FFFFFF', border: '2px solid #0E1A14', flexShrink: 0 } : { background: 'rgba(255,255,255,.55)', border: '2px solid transparent', flexShrink: 0 }}
+        style={on ? { background: C.white, border: `2px solid ${C.ink}`, flexShrink: 0 } : { background: 'rgba(255,255,255,.55)', border: '2px solid transparent', flexShrink: 0 }}
       >
         <Img file={o.image} focus={o.focus} style={{ width: 56, height: 56, borderRadius: 18, flexShrink: 0 }} />
         <span style={{ display: 'flex', flexDirection: 'column', gap: 2, flexGrow: 1, minWidth: 0 }}>
           <span style={{ fontSize: 15, fontWeight: 700 }}>{baseName(o)}</span>
-          <span style={{ fontSize: 13, fontWeight: 500, color: '#56655C' }}>{lastLabel(o.id)}</span>
+          <span style={{ fontSize: 13, fontWeight: 500, color: C.text2 }}>{lastLabel(o.id)}</span>
         </span>
         <span
           aria-hidden="true"
-          style={{ width: 28, height: 28, borderRadius: 999, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, boxSizing: 'border-box', ...(on ? { background: '#D6FF3D' } : { border: '2px solid rgba(14,26,20,.2)' }) }}
+          style={{ width: 28, height: 28, borderRadius: 999, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, boxSizing: 'border-box', ...(on ? { background: C.lime } : { border: '2px solid rgba(14,26,20,.2)' }) }}
         >
-          {on && <Icon name="check" size={14} sw={3.2} color="#0E1A14" />}
+          {on && <Icon name="check" size={14} sw={3.2} color={C.ink} />}
         </span>
       </button>
     );
@@ -106,13 +107,13 @@ export function Replace() {
 
       <section
         aria-label="Übung ersetzen"
-        style={{ position: 'absolute', left: 0, right: 0, bottom: 0, top: 'calc(118px + var(--off))', background: '#F4F1E7', borderRadius: '36px 36px 0 0', padding: '12px 20px var(--bottom)', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 16 }}
+        style={{ position: 'absolute', left: 0, right: 0, bottom: 0, top: 'calc(118px + var(--off))', background: C.bg, borderRadius: '36px 36px 0 0', padding: '12px 20px var(--bottom)', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 16 }}
       >
         <span aria-hidden="true" className="grab" />
 
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            <span style={{ fontSize: 13, fontWeight: 600, color: '#56655C' }}>
+            <span style={{ fontSize: 13, fontWeight: 600, color: C.text2 }}>
               Übung {idx + 1} · {name} besetzt?
             </span>
             <h1 style={{ margin: 0, fontSize: 26, lineHeight: 1.12, fontWeight: 700, letterSpacing: -0.8 }}>Was machst du stattdessen?</h1>
@@ -124,13 +125,13 @@ export function Replace() {
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minHeight: 0, flex: '0 1 auto' }}>
           <div className="hscroll" style={{ display: 'flex', flexDirection: 'column', gap: 8, overflowY: 'auto', minHeight: 0, flex: '0 1 auto' }}>
-            <span style={{ fontSize: 12, fontWeight: 700, color: '#56655C', flexShrink: 0 }}>{q.trim() ? 'Suche im Katalog' : `Gleicher Muskel · ${ex.muscle || 'ohne Angabe'}`}</span>
+            <span style={{ fontSize: 12, fontWeight: 700, color: C.text2, flexShrink: 0 }}>{q.trim() ? 'Suche im Katalog' : `Gleicher Muskel · ${ex.muscle || 'ohne Angabe'}`}</span>
             {same.map(row)}
             {!same.length && !q.trim() && (
-              <span style={{ fontSize: 13, fontWeight: 500, color: '#6E7D74', padding: '0 4px', flexShrink: 0 }}>Keine Alternative für diesen Muskel im Katalog.{similar.length ? '' : ' Such unten oder leg eine eigene Übung an.'}</span>
+              <span style={{ fontSize: 13, fontWeight: 500, color: C.text3, padding: '0 4px', flexShrink: 0 }}>Keine Alternative für diesen Muskel im Katalog.{similar.length ? '' : ' Such unten oder leg eine eigene Übung an.'}</span>
             )}
             {similar.length > 0 && (
-              <span style={{ fontSize: 12, fontWeight: 700, color: '#56655C', flexShrink: 0, marginTop: 6 }}>Ähnlich · {(RELATED[ex.muscle] ?? []).filter((m) => similar.some((e) => e.muscle === m)).join(', ')}</span>
+              <span style={{ fontSize: 12, fontWeight: 700, color: C.text2, flexShrink: 0, marginTop: 6 }}>Ähnlich · {(RELATED[ex.muscle] ?? []).filter((m) => similar.some((e) => e.muscle === m)).join(', ')}</span>
             )}
             {similar.map(row)}
             {q.trim() && !exact && (
@@ -140,7 +141,7 @@ export function Replace() {
                 </span>
                 <span style={{ display: 'flex', flexDirection: 'column', gap: 2, flexGrow: 1, minWidth: 0 }}>
                   <span style={{ fontSize: 15, fontWeight: 700 }}>«{q.trim()}» anlegen</span>
-                  <span style={{ fontSize: 13, fontWeight: 500, color: '#56655C' }}>Eigene Übung · {ex.muscle || 'ohne Muskel'}</span>
+                  <span style={{ fontSize: 13, fontWeight: 500, color: C.text2 }}>Eigene Übung · {ex.muscle || 'ohne Muskel'}</span>
                 </span>
               </button>
             )}
@@ -162,7 +163,7 @@ export function Replace() {
               <Icon name="down" size={18} />
               Später machen
             </span>
-            <span style={{ fontSize: 12, fontWeight: 500, color: '#56655C', lineHeight: 1.35 }}>{name} rutscht ans Ende</span>
+            <span style={{ fontSize: 12, fontWeight: 500, color: C.text2, lineHeight: 1.35 }}>{name} rutscht ans Ende</span>
           </button>
           <button
             className="g a"
@@ -173,15 +174,15 @@ export function Replace() {
               <Icon name="skip" size={18} />
               Überspringen
             </span>
-            <span style={{ fontSize: 12, fontWeight: 500, color: '#56655C', lineHeight: 1.35 }}>Heute ohne {name}</span>
+            <span style={{ fontSize: 12, fontWeight: 500, color: C.text2, lineHeight: 1.35 }}>Heute ohne {name}</span>
           </button>
         </div>
 
         <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: 10, flexShrink: 0 }}>
-          <span style={{ fontSize: 12, fontWeight: 500, color: '#6E7D74', textAlign: 'center' }}>Beim Beenden fragen wir, ob der Wechsel in den Plan soll.</span>
+          <span style={{ fontSize: 12, fontWeight: 500, color: C.text3, textAlign: 'center' }}>Beim Beenden fragen wir, ob der Wechsel in den Plan soll.</span>
           <button className="primary" disabled={!chosen} onClick={() => void take()}>
             <span className="ic">
-              <Icon name="swap" size={16} sw={2.6} color="#0E1A14" />
+              <Icon name="swap" size={16} sw={2.6} color={C.ink} />
             </span>
             {chosen ? `${shortName(chosen)} nehmen` : 'Übung wählen'}
           </button>

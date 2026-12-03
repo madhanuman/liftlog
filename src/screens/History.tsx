@@ -8,6 +8,7 @@ import { evaluate } from '../lib/progression';
 import { exById } from '../lib/planUtil';
 import { fmtDateRel, fmtKg, monthShort, shortName } from '../lib/format';
 import type { Session } from '../types';
+import { C, TONE } from '../theme';
 
 function sessionTrend(s: Session): { label: string; style: CSSProperties } {
   let up = 0;
@@ -18,9 +19,9 @@ function sessionTrend(s: Session): { label: string; style: CSSProperties } {
     if (t === 'up') up++;
     if (t === 'down') down++;
   }
-  if (up) return { label: `↑ ${up}`, style: { background: '#D6FF3D' } };
-  if (down) return { label: `↓ ${down}`, style: { background: '#FFE1D1', color: '#A33A0C' } };
-  return { label: '→', style: { background: 'rgba(14,26,20,.06)', color: '#3E4D45' } };
+  if (up) return { label: `↑ ${up}`, style: TONE.up };
+  if (down) return { label: `↓ ${down}`, style: TONE.down };
+  return { label: '→', style: TONE.hold };
 }
 
 export function History() {
@@ -65,7 +66,7 @@ export function History() {
                   className="pick"
                   aria-pressed={on}
                   onClick={() => setSel(id)}
-                  style={on ? { background: '#0E1A14', color: '#FFFFFF', border: 0 } : { background: 'rgba(255,255,255,.62)', color: '#0E1A14', border: '1px solid rgba(255,255,255,.9)' }}
+                  style={on ? { background: C.ink, color: C.white, border: 0 } : { background: 'rgba(255,255,255,.62)', color: C.ink, border: '1px solid rgba(255,255,255,.9)' }}
                 >
                   {shortName(exById(plan, id))}
                 </button>
@@ -80,16 +81,16 @@ export function History() {
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                 <Img file={ex.image} focus={ex.focus} style={{ width: 52, height: 52, borderRadius: 999, flexShrink: 0 }} />
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 2, flexGrow: 1, minWidth: 0 }}>
-                  <span style={{ fontSize: 12, fontWeight: 600, color: '#56655C' }}>Bester Satz</span>
+                  <span style={{ fontSize: 12, fontWeight: 600, color: C.text2 }}>Bester Satz</span>
                   <span style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
                     <span className="dot" style={{ fontSize: 32 }}>
                       {byKg ? fmtKg(best.kg ?? 0) : best.reps}
                     </span>
-                    <span style={{ fontSize: 14, fontWeight: 600, color: '#56655C' }}>{byKg ? `kg × ${best.reps}` : 'Wdh.'}</span>
+                    <span style={{ fontSize: 14, fontWeight: 600, color: C.text2 }}>{byKg ? `kg × ${best.reps}` : 'Wdh.'}</span>
                   </span>
                 </div>
                 {delta != null && (
-                  <span className="chip" style={delta > 0 ? { background: '#D6FF3D' } : delta < 0 ? { background: '#FFE1D1', color: '#A33A0C' } : { background: 'rgba(14,26,20,.06)', color: '#3E4D45' }}>
+                  <span className="chip" style={delta > 0 ? TONE.up : delta < 0 ? TONE.down : TONE.hold}>
                     {delta > 0 ? '↑' : delta < 0 ? '↓' : '→'} {fmtKg(Math.abs(delta))} {unit}
                   </span>
                 )}
@@ -115,34 +116,34 @@ export function History() {
                       onClick={() => go(`verlauf/${p.sessionId}`)}
                       style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', gap: 6, height: '100%' }}
                     >
-                      <span style={{ fontSize: 11, fontWeight: 700, color: '#3E4D45' }}>{lastBar ? (byKg ? fmtKg(v) : v) : ''}</span>
+                      <span style={{ fontSize: 11, fontWeight: 700, color: C.ink2 }}>{lastBar ? (byKg ? fmtKg(v) : v) : ''}</span>
                       <span
                         style={{
                           display: 'block',
                           width: '100%',
                           height: h,
                           borderRadius: 10,
-                          background: lastBar ? '#D6FF3D' : 'rgba(14,26,20,.14)',
-                          ...(lastBar ? { outline: '2px solid #0E1A14', outlineOffset: -2 } : {}),
+                          background: lastBar ? C.lime : 'rgba(14,26,20,.14)',
+                          ...(lastBar ? { outline: `2px solid ${C.ink}`, outlineOffset: -2 } : {}),
                         }}
                       />
                     </button>
                   );
                 })}
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, fontWeight: 600, color: '#6E7D74' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, fontWeight: 600, color: C.text3 }}>
                 {months.map((m) => (
                   <span key={m}>{m}</span>
                 ))}
               </div>
             </div>
           ) : (
-            <div className="g" style={{ borderRadius: 24, padding: '18px 16px', fontSize: 14, fontWeight: 500, color: '#56655C' }}>Noch kein Verlauf. Nach dem ersten Training siehst du hier deine Topsätze.</div>
+            <div className="g" style={{ borderRadius: 24, padding: '18px 16px', fontSize: 14, fontWeight: 500, color: C.text2 }}>Noch kein Verlauf. Nach dem ersten Training siehst du hier deine Topsätze.</div>
           )}
 
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 6 }}>
             <span style={{ fontSize: 16, fontWeight: 700 }}>Einheiten</span>
-            <span style={{ fontSize: 13, fontWeight: 600, color: '#56655C' }}>{list.length} gesamt</span>
+            <span style={{ fontSize: 13, fontWeight: 600, color: C.text2 }}>{list.length} gesamt</span>
           </div>
 
           {list.map((s) => {
@@ -159,7 +160,7 @@ export function History() {
                 <Img file={w?.image} focus={w?.focus} style={{ width: 52, height: 52, borderRadius: 18, flexShrink: 0 }} />
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 2, flexGrow: 1, minWidth: 0 }}>
                   <span style={{ fontSize: 15, fontWeight: 700 }}>{w?.name ?? s.workoutName ?? s.workoutId}</span>
-                  <span style={{ fontSize: 13, fontWeight: 500, color: '#56655C' }}>{parts.join(' · ')}</span>
+                  <span style={{ fontSize: 13, fontWeight: 500, color: C.text2 }}>{parts.join(' · ')}</span>
                 </div>
                 <span className="chip" style={{ ...t.style, padding: '4px 10px', fontSize: 12 }}>
                   {t.label}

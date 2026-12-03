@@ -9,6 +9,7 @@ import { exById, uniqueId } from '../lib/planUtil';
 import { baseName, fmtKg, fmtRest, repRange } from '../lib/format';
 import { roundKg } from '../lib/progression';
 import type { Exercise, Plan, PlanItem, Workout } from '../types';
+import { C } from '../theme';
 
 /* ---------- Bausteine ---------- */
 
@@ -43,7 +44,7 @@ function Step({ label, value, onDec, onInc, first, hint }: { label: string; valu
     <div className="set" style={first ? undefined : sep}>
       <span style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
         <span style={{ fontSize: 15, fontWeight: 600 }}>{label}</span>
-        {hint && <span style={{ fontSize: 12, fontWeight: 500, color: '#6E7D74' }}>{hint}</span>}
+        {hint && <span style={{ fontSize: 12, fontWeight: 500, color: C.text3 }}>{hint}</span>}
       </span>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
         <button className="cb" onClick={onDec} aria-label={`${label} weniger`} style={{ border: 0, background: 'rgba(14,26,20,.06)' }}>
@@ -65,7 +66,7 @@ function Toggle({ label, hint, on, onChange, first }: { label: string; hint?: st
     <div className="set" style={first ? undefined : sep}>
       <span style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
         <span style={{ fontSize: 15, fontWeight: 600 }}>{label}</span>
-        {hint && <span style={{ fontSize: 12, fontWeight: 500, color: '#6E7D74' }}>{hint}</span>}
+        {hint && <span style={{ fontSize: 12, fontWeight: 500, color: C.text3 }}>{hint}</span>}
       </span>
       <Switch on={on} label={label} onChange={onChange} />
     </div>
@@ -77,7 +78,7 @@ function TextField({ label, value, onCommit, placeholder, list }: { label: strin
   useEffect(() => setV(value), [value]);
   return (
     <label className="field" style={{ background: 'rgba(255,255,255,.62)', border: '1px solid rgba(255,255,255,.9)' }}>
-      <span style={{ fontSize: 12, fontWeight: 700, color: '#56655C', width: 74, flexShrink: 0 }}>{label}</span>
+      <span style={{ fontSize: 12, fontWeight: 700, color: C.text2, width: 74, flexShrink: 0 }}>{label}</span>
       <input value={v} placeholder={placeholder} list={list} onChange={(e) => setV(e.target.value)} onBlur={() => v.trim() !== value && onCommit(v.trim())} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
     </label>
   );
@@ -89,9 +90,9 @@ function ExerciseRow({ ex, meta, onClick, right }: { ex: Exercise; meta: string;
       <Img file={ex.image} focus={ex.focus} style={{ width: 48, height: 48, borderRadius: 999, flexShrink: 0 }} />
       <span style={{ display: 'flex', flexDirection: 'column', gap: 2, flexGrow: 1, minWidth: 0 }}>
         <span style={{ fontSize: 15, fontWeight: 700 }}>{baseName(ex)}</span>
-        <span style={{ fontSize: 13, fontWeight: 500, color: '#56655C' }}>{meta}</span>
+        <span style={{ fontSize: 13, fontWeight: 500, color: C.text2 }}>{meta}</span>
       </span>
-      {right ?? <Icon name="chevron" color="#8E9C93" />}
+      {right ?? <Icon name="chevron" color={C.text4} />}
     </button>
   );
 }
@@ -132,11 +133,11 @@ export function PlanList() {
                 <Img file={w.image} focus={w.focus} style={{ width: 52, height: 52, borderRadius: 999, flexShrink: 0 }} />
                 <span style={{ display: 'flex', flexDirection: 'column', gap: 2, flexGrow: 1, minWidth: 0 }}>
                   <span style={{ fontSize: 15, fontWeight: 700 }}>{w.name}</span>
-                  <span style={{ fontSize: 13, fontWeight: 500, color: '#56655C' }}>
+                  <span style={{ fontSize: 13, fontWeight: 500, color: C.text2 }}>
                     {w.items.length} Übungen · {ci >= 0 ? `Zyklus ${ci + 1}${w.optionalInCycle ? ' · optional' : ''}` : 'nicht im Zyklus'}
                   </span>
                 </span>
-                <Icon name="chevron" color="#8E9C93" />
+                <Icon name="chevron" color={C.text4} />
               </button>
             );
           })}
@@ -151,7 +152,7 @@ export function PlanList() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           {muscles.map((m) => (
             <div key={m} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <span style={{ fontSize: 12, fontWeight: 600, color: '#6E7D74', marginLeft: 4 }}>{m}</span>
+              <span style={{ fontSize: 12, fontWeight: 600, color: C.text3, marginLeft: 4 }}>{m}</span>
               {plan.exercises
                 .filter((e) => (e.muscle || 'Ohne Muskel') === m)
                 .map((e) => (
@@ -178,13 +179,13 @@ function ItemCard({ it, i, w, plan, onChange, onMove, onRemove }: { it: PlanItem
   return (
     <div className="g" style={{ borderRadius: 24, padding: '12px 14px 4px', display: 'flex', flexDirection: 'column' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, paddingBottom: 8 }}>
-        <span className="dot" style={{ fontSize: 20, width: 20, textAlign: 'center', color: '#8E9C93' }}>
+        <span className="dot" style={{ fontSize: 20, width: 20, textAlign: 'center', color: C.text4 }}>
           {i + 1}
         </span>
         <Img file={ex.image} focus={ex.focus} style={{ width: 44, height: 44, borderRadius: 999, flexShrink: 0 }} />
         <button className="a" onClick={() => go(`plan/uebung/${ex.id}`)} style={{ display: 'flex', flexDirection: 'column', gap: 1, flexGrow: 1, minWidth: 0, textAlign: 'left' }}>
           <span style={{ fontSize: 15, fontWeight: 700 }}>{baseName(ex)}</span>
-          <span style={{ fontSize: 12, fontWeight: 500, color: '#6E7D74' }}>
+          <span style={{ fontSize: 12, fontWeight: 500, color: C.text3 }}>
             {it.sets} × {repRange(it)}
             {ex.muscle ? ` · ${ex.muscle}` : ''}
           </span>
@@ -195,7 +196,7 @@ function ItemCard({ it, i, w, plan, onChange, onMove, onRemove }: { it: PlanItem
         <button className="cb" disabled={isLast} onClick={() => onMove(1)} aria-label="Nach hinten" style={{ width: 36, height: 36, border: 0, background: 'rgba(14,26,20,.06)' }}>
           <Icon name="down" size={16} sw={2.2} />
         </button>
-        <button className="cb" onClick={onRemove} aria-label="Aus der Einheit entfernen" style={{ width: 36, height: 36, border: 0, background: '#FFE1D1', color: '#A33A0C' }}>
+        <button className="cb" onClick={onRemove} aria-label="Aus der Einheit entfernen" style={{ width: 36, height: 36, border: 0, background: C.downBg, color: C.down }}>
           <Icon name="close" size={16} sw={2.2} />
         </button>
       </div>
@@ -205,7 +206,7 @@ function ItemCard({ it, i, w, plan, onChange, onMove, onRemove }: { it: PlanItem
       {restless ? (
         <div className="set" style={sep}>
           <span style={{ fontSize: 15, fontWeight: 600 }}>Pause</span>
-          <span style={{ fontSize: 13, fontWeight: 600, color: '#6E7D74' }}>keine, Supersatz</span>
+          <span style={{ fontSize: 13, fontWeight: 600, color: C.text3 }}>keine, Supersatz</span>
         </div>
       ) : (
         <Step
@@ -258,7 +259,7 @@ export function ExercisePicker({ onPick, onClose, exclude }: { onPick: (id: stri
           </button>
         )}
         {list.map((e) => (
-          <ExerciseRow key={e.id} ex={e} meta={e.muscle || 'ohne Muskel'} onClick={() => onPick(e.id)} right={<Icon name="plus" color="#0E1A14" />} />
+          <ExerciseRow key={e.id} ex={e} meta={e.muscle || 'ohne Muskel'} onClick={() => onPick(e.id)} right={<Icon name="plus" color={C.ink} />} />
         ))}
       </div>
     </Sheet>
@@ -374,7 +375,7 @@ export function WorkoutEdit({ id }: { id: string }) {
           </button>
         </div>
 
-        <button className="btn2 a" onClick={() => void remove()} style={{ marginTop: 22, background: '#FFE1D1', color: '#A33A0C', justifyContent: 'center', width: '100%', height: 52 }}>
+        <button className="btn2 a" onClick={() => void remove()} style={{ marginTop: 22, background: C.downBg, color: C.down, justifyContent: 'center', width: '100%', height: 52 }}>
           <Icon name="trash" size={18} /> Einheit löschen
         </button>
       </div>
@@ -449,13 +450,13 @@ export function ExerciseEdit({ id }: { id: string }) {
           <ImageEditor file={ex.image} focus={ex.focus} customBase={`custom/${ex.id}`} onChange={(file, focus) => save({ image: file, focus })} onFocus={(focus) => save({ focus })} />
         </Card>
 
-        <p style={{ margin: '16px 4px 0', fontSize: 13, fontWeight: 500, color: '#56655C', lineHeight: 1.45 }}>
+        <p style={{ margin: '16px 4px 0', fontSize: 13, fontWeight: 500, color: C.text2, lineHeight: 1.45 }}>
           {usedIn.length ? `Im Plan: ${usedIn.map((w) => w.name).join(', ')}` : 'In keiner Einheit.'}
           {hasHistory ? ' · hat Verlauf' : ''}
         </p>
 
         {!usedIn.length && !hasHistory && (
-          <button className="btn2 a" onClick={() => void remove()} style={{ marginTop: 16, background: '#FFE1D1', color: '#A33A0C', justifyContent: 'center', width: '100%', height: 52 }}>
+          <button className="btn2 a" onClick={() => void remove()} style={{ marginTop: 16, background: C.downBg, color: C.down, justifyContent: 'center', width: '100%', height: 52 }}>
             <Icon name="trash" size={18} /> Übung löschen
           </button>
         )}

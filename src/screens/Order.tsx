@@ -11,6 +11,7 @@ import { isFixed, type ActiveItem } from '../lib/active';
 import { exById } from '../lib/planUtil';
 import { baseName, fmtClock, fmtKg, repRange } from '../lib/format';
 import type { Plan } from '../types';
+import { C } from '../theme';
 
 function SortRow({ it, n, on, plan, onPick }: { it: ActiveItem; n: number; on: boolean; plan: Plan; onPick: () => void }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: it.key });
@@ -31,17 +32,17 @@ function SortRow({ it, n, on, plan, onPick }: { it: ActiveItem; n: number; on: b
         zIndex: isDragging ? 5 : undefined,
         position: 'relative',
         ...(on || isDragging
-          ? { background: '#FFFFFF', border: '2px solid #0E1A14', boxShadow: '0 12px 30px rgba(14,26,20,.12)' }
+          ? { background: C.white, border: `2px solid ${C.ink}`, boxShadow: '0 12px 30px rgba(14,26,20,.12)' }
           : { background: 'rgba(255,255,255,.55)', border: '2px solid transparent' }),
       }}
     >
-      <span className="dot" style={{ fontSize: 22, width: 22, textAlign: 'center', color: '#8E9C93', flexShrink: 0 }}>
+      <span className="dot" style={{ fontSize: 22, width: 22, textAlign: 'center', color: C.text4, flexShrink: 0 }}>
         {n}
       </span>
       <Img file={ex.image} focus={ex.focus} style={{ width: 48, height: 48, borderRadius: 999, flexShrink: 0 }} />
       <span style={{ display: 'flex', flexDirection: 'column', gap: 2, flexGrow: 1, minWidth: 0 }}>
         <span style={{ fontSize: 15, fontWeight: 700 }}>{baseName(ex)}</span>
-        <span style={{ fontSize: 13, fontWeight: 500, color: '#56655C' }}>
+        <span style={{ fontSize: 13, fontWeight: 500, color: C.text2 }}>
           {it.sets} × {repRange(it)}
           {kg ? ` · ${fmtKg(kg)} kg` : ''}
           {it.logged.length ? ` · ${it.logged.length} erledigt` : ''}
@@ -55,7 +56,7 @@ function SortRow({ it, n, on, plan, onPick }: { it: ActiveItem; n: number; on: b
         onClick={(e) => e.stopPropagation()}
         style={{ touchAction: 'none', padding: 10, margin: -10, display: 'flex', cursor: 'grab' }}
       >
-        <Icon name="grip" color="#8E9C93" />
+        <Icon name="grip" color={C.text4} />
       </span>
     </div>
   );
@@ -110,7 +111,7 @@ export function Order() {
         </div>
 
         <h1 style={{ margin: '22px 0 6px', fontSize: 30, lineHeight: 1.12, fontWeight: 700, letterSpacing: -1 }}>Reihenfolge</h1>
-        <p style={{ margin: '0 0 18px', fontSize: 14, fontWeight: 500, color: '#56655C', lineHeight: 1.45 }}>
+        <p style={{ margin: '0 0 18px', fontSize: 14, fontWeight: 500, color: C.text2, lineHeight: 1.45 }}>
           Tippe eine Übung an und schieb sie nach vorne oder hinten. Erledigtes bleibt, wo es ist.
         </p>
 
@@ -119,15 +120,15 @@ export function Order() {
             const ex = exById(plan, it.exerciseId);
             if (it.key === active.current) {
               return (
-                <div key={it.key} className="row ro g" style={{ outline: '2px solid #B8E62A', outlineOffset: -2 }}>
+                <div key={it.key} className="row ro g" style={{ outline: `2px solid ${C.limeDark}`, outlineOffset: -2 }}>
                   <Img file={ex.image} focus={ex.focus} style={{ width: 52, height: 52, borderRadius: 999, flexShrink: 0 }} />
                   <span style={{ display: 'flex', flexDirection: 'column', gap: 2, flexGrow: 1, minWidth: 0 }}>
                     <span style={{ fontSize: 15, fontWeight: 700 }}>{baseName(ex)}</span>
-                    <span style={{ fontSize: 13, fontWeight: 500, color: '#56655C' }}>
+                    <span style={{ fontSize: 13, fontWeight: 500, color: C.text2 }}>
                       Satz {it.logged.length + 1} von {it.sets} · läuft
                     </span>
                   </span>
-                  <span className="chip" style={{ background: '#D6FF3D', padding: '4px 10px', fontSize: 12 }}>
+                  <span className="chip" style={{ background: C.lime, padding: '4px 10px', fontSize: 12 }}>
                     Jetzt
                   </span>
                 </div>
@@ -137,22 +138,22 @@ export function Order() {
             return (
               <div key={it.key} className="row ro" style={{ background: 'rgba(14,26,20,.04)' }}>
                 <Img file={ex.image} focus={ex.focus} style={{ width: 52, height: 52, borderRadius: 999, flexShrink: 0, opacity: 0.5 }} />
-                <span style={{ display: 'flex', flexDirection: 'column', gap: 2, flexGrow: 1, minWidth: 0, color: '#6E7D74' }}>
+                <span style={{ display: 'flex', flexDirection: 'column', gap: 2, flexGrow: 1, minWidth: 0, color: C.text3 }}>
                   <span style={{ fontSize: 15, fontWeight: 700, textDecoration: 'line-through' }}>{baseName(ex)}</span>
                   <span style={{ fontSize: 13, fontWeight: 500 }}>
                     {it.status === 'skipped' ? 'übersprungen' : `${kg ? `${fmtKg(kg)} kg · ` : ''}${it.logged.map((s) => s.reps).join(' · ')}`}
                   </span>
                 </span>
                 {it.status !== 'skipped' && (
-                  <span role="img" aria-label="Erledigt, fixiert" style={{ width: 28, height: 28, borderRadius: 999, background: '#0E1A14', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                    <Icon name="check" size={14} sw={3.2} color="#D6FF3D" />
+                  <span role="img" aria-label="Erledigt, fixiert" style={{ width: 28, height: 28, borderRadius: 999, background: C.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                    <Icon name="check" size={14} sw={3.2} color={C.lime} />
                   </span>
                 )}
               </div>
             );
           })}
 
-          {open.length > 0 && <span style={{ fontSize: 12, fontWeight: 700, color: '#56655C', margin: '10px 0 2px' }}>Als Nächstes</span>}
+          {open.length > 0 && <span style={{ fontSize: 12, fontWeight: 700, color: C.text2, margin: '10px 0 2px' }}>Als Nächstes</span>}
 
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
             <SortableContext items={order} strategy={verticalListSortingStrategy}>
@@ -175,7 +176,7 @@ export function Order() {
         </div>
         <button className="primary" onClick={() => void apply()} style={{ flexGrow: 1, width: 'auto' }}>
           <span className="ic">
-            <Icon name="check" size={16} sw={3} color="#0E1A14" />
+            <Icon name="check" size={16} sw={3} color={C.ink} />
           </span>
           Übernehmen
         </button>

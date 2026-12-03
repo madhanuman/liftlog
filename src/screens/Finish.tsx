@@ -9,13 +9,9 @@ import { exById } from '../lib/planUtil';
 import { baseName, fmtDateLong, fmtDuration, fmtKg, shortName } from '../lib/format';
 import type { Change } from '../lib/active';
 import type { Plan } from '../types';
+import { C, TONE } from '../theme';
 
-const tone = {
-  up: { background: '#D6FF3D' },
-  hold: { background: 'rgba(14,26,20,.06)', color: '#3E4D45' },
-  new: { background: 'rgba(14,26,20,.06)', color: '#3E4D45' },
-  down: { background: '#FFE1D1', color: '#A33A0C' },
-} as const;
+const tone = { ...TONE, new: TONE.hold };
 const arrow = { up: '↑', down: '↓', hold: '→', new: '→' } as const;
 
 function changeText(c: Change, plan: Plan, names: Record<string, string>): { title: string; sub: string } {
@@ -64,12 +60,12 @@ export function Finish() {
     <div className="screen plain">
       <div className="scroll" style={{ padding: 0 }}>
         <Img file={plan.finishImage} pos="center 22%" as="div" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 'calc(330px + var(--off))' }}>
-          <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 170, background: 'linear-gradient(180deg, rgba(244,241,231,0) 0%, #F4F1E7 92%)' }} />
+          <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 170, background: `linear-gradient(180deg, rgba(244,241,231,0) 0%, ${C.bg} 92%)` }} />
         </Img>
 
         <div style={{ position: 'relative', padding: 'calc(250px + var(--off)) 20px 120px', display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <span style={{ fontSize: 13, fontWeight: 600, color: '#56655C' }}>{fmtDateLong(session.date)}</span>
+            <span style={{ fontSize: 13, fontWeight: 600, color: C.text2 }}>{fmtDateLong(session.date)}</span>
             <h1 style={{ margin: 0, fontSize: 30, lineHeight: 1.1, fontWeight: 700, letterSpacing: -1 }}>
               {workout?.name ?? session.workoutName} {session.partial ? 'beendet' : 'erledigt'}
             </h1>
@@ -82,7 +78,7 @@ export function Finish() {
               ['Sätze', String(setCount(session))],
             ].map(([label, value]) => (
               <div key={label} className="g" style={{ borderRadius: 22, padding: 12, display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
-                <span style={{ fontSize: 12, fontWeight: 600, color: '#56655C' }}>{label}</span>
+                <span style={{ fontSize: 12, fontWeight: 600, color: C.text2 }}>{label}</span>
                 <span className="dot" style={{ fontSize: value.length > 5 ? 24 : 28 }}>
                   {value}
                 </span>
@@ -102,7 +98,7 @@ export function Finish() {
                 </div>
               ))}
               {rest > 0 && (
-                <span style={{ fontSize: 12, fontWeight: 500, color: '#6E7D74' }}>
+                <span style={{ fontSize: 12, fontWeight: 500, color: C.text3 }}>
                   + {rest} weitere {restAllHold ? 'halten' : ''}
                 </span>
               )}
@@ -115,7 +111,7 @@ export function Finish() {
               <div key={c.id} className="g" style={{ borderRadius: 26, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 10 }}>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                   <span style={{ fontSize: 15, fontWeight: 700 }}>{t.title}</span>
-                  <span style={{ fontSize: 13, fontWeight: 500, color: '#56655C' }}>{t.sub}</span>
+                  <span style={{ fontSize: 13, fontWeight: 500, color: C.text2 }}>{t.sub}</span>
                 </div>
                 <Seg
                   label="Änderung übernehmen"

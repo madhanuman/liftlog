@@ -10,12 +10,7 @@ import { exById } from '../lib/planUtil';
 import { fmtClock, fmtKg, fmtTimer, parseKg, recommendationText, repRange, shortName, splitName } from '../lib/format';
 import { unlockAudio } from '../lib/sound';
 import type { SetLog } from '../types';
-
-const toneStyle = {
-  up: { background: '#D6FF3D' },
-  hold: { background: 'rgba(14,26,20,.06)', color: '#3E4D45' },
-  down: { background: '#FFE1D1', color: '#A33A0C' },
-} as const;
+import { C, TONE } from '../theme';
 
 export function Training() {
   const { active, plan, sessions } = useApp();
@@ -157,7 +152,7 @@ export function Training() {
             </button>
           </div>
           <div aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '62%', background: 'linear-gradient(180deg, rgba(14,26,20,0) 0%, rgba(14,26,20,.45) 45%, rgba(14,26,20,.78) 100%)' }} />
-          <div style={{ position: 'absolute', left: 18, right: 18, bottom: 16, display: 'flex', flexDirection: 'column', color: '#FFFFFF', textShadow: '0 1px 8px rgba(14,26,20,.35)' }}>
+          <div style={{ position: 'absolute', left: 18, right: 18, bottom: 16, display: 'flex', flexDirection: 'column', color: C.white, textShadow: '0 1px 8px rgba(14,26,20,.35)' }}>
             <span style={{ fontSize: base.length > 22 ? 24 : 28, fontWeight: 700, letterSpacing: -1, lineHeight: 1.1 }}>{base}</span>
             <span style={{ fontSize: 14, fontWeight: 600, color: 'rgba(255,255,255,.85)' }}>
               {detail ? `${detail} · ` : ''}
@@ -169,10 +164,10 @@ export function Training() {
         </Img>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 14 }}>
-          <span className="chip" style={{ ...toneStyle[recText.chip.tone], flexShrink: 0 }}>
+          <span className="chip" style={{ ...TONE[recText.chip.tone], flexShrink: 0 }}>
             {recText.chip.label}
           </span>
-          <span style={{ fontSize: 13, fontWeight: 500, color: '#56655C', lineHeight: 1.35 }}>{recText.text}</span>
+          <span style={{ fontSize: 13, fontWeight: 500, color: C.text2, lineHeight: 1.35 }}>{recText.text}</span>
         </div>
 
         <div className="g" style={{ marginTop: 14, borderRadius: 28, padding: 18, display: 'flex', flexDirection: 'column', gap: 14, boxShadow: '0 10px 40px rgba(14,26,20,.06)' }}>
@@ -183,37 +178,37 @@ export function Training() {
             </span>
             <div style={{ display: 'flex', gap: 5 }} aria-hidden="true">
               {Array.from({ length: it.sets }, (_, i) => (
-                <span key={i} style={{ width: 22, height: 6, borderRadius: 99, background: i === setIdx ? '#B8E62A' : i < it.logged.length ? '#0E1A14' : 'rgba(14,26,20,.12)' }} />
+                <span key={i} style={{ width: 22, height: 6, borderRadius: 99, background: i === setIdx ? C.limeDark : i < it.logged.length ? C.ink : 'rgba(14,26,20,.12)' }} />
               ))}
             </div>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12 }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <span style={{ fontSize: 12, fontWeight: 600, color: '#56655C' }}>{ex.bodyweight ? 'Zusatzgewicht · kg' : 'Gewicht · kg'}</span>
+              <span style={{ fontSize: 12, fontWeight: 600, color: C.text2 }}>{ex.bodyweight ? 'Zusatzgewicht · kg' : 'Gewicht · kg'}</span>
               <EditableNumber
                 label="Gewicht in kg"
                 value={kgStr}
                 className="dot"
-                style={{ fontSize: kgSize, height: 60, display: 'flex', alignItems: 'flex-end', color: ex.bodyweight && !draft.kg ? 'rgba(14,26,20,.3)' : '#0E1A14' }}
+                style={{ fontSize: kgSize, height: 60, display: 'flex', alignItems: 'flex-end', color: ex.bodyweight && !draft.kg ? 'rgba(14,26,20,.3)' : C.ink }}
                 onCommit={(t) => {
                   const v = parseKg(t);
                   if (v != null) setKg(v);
                 }}
               />
-              <span style={{ fontSize: 12, fontWeight: 500, color: '#6E7D74' }}>
+              <span style={{ fontSize: 12, fontWeight: 500, color: C.text3 }}>
                 {ex.bodyweight && !draft.kg ? 'nur Körpergewicht' : lastSet ? `letztes Mal ${lastSet.kg ? fmtKg(lastSet.kg) : '0'}` : 'Startgewicht'}
               </span>
               <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
-                <button className="pm" aria-label="Gewicht verringern" onClick={() => setKg((draft.kg ?? 0) - ex.stepKg)} style={{ background: 'rgba(14,26,20,.06)', border: 0, color: '#0E1A14' }}>
+                <button className="pm" aria-label="Gewicht verringern" onClick={() => setKg((draft.kg ?? 0) - ex.stepKg)} style={{ background: 'rgba(14,26,20,.06)', border: 0, color: C.ink }}>
                   <Icon name="minus" size={18} sw={2.2} />
                 </button>
-                <button className="pm" aria-label="Gewicht erhöhen" onClick={() => setKg((draft.kg ?? 0) + ex.stepKg)} style={{ background: '#0E1A14', border: 0, color: '#FFFFFF' }}>
+                <button className="pm" aria-label="Gewicht erhöhen" onClick={() => setKg((draft.kg ?? 0) + ex.stepKg)} style={{ background: C.ink, border: 0, color: C.white }}>
                   <Icon name="plus" size={18} sw={2.2} />
                 </button>
               </div>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <span style={{ fontSize: 12, fontWeight: 600, color: '#56655C' }}>Wiederholungen</span>
+              <span style={{ fontSize: 12, fontWeight: 600, color: C.text2 }}>Wiederholungen</span>
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: 6, height: 60 }}>
                 <EditableNumber
                   label="Wiederholungen"
@@ -227,17 +222,17 @@ export function Training() {
                   }}
                 />
                 {repDiff > 0 && (
-                  <span className="chip" style={{ background: '#D6FF3D', padding: '3px 8px', fontSize: 11 }}>
+                  <span className="chip" style={{ background: C.lime, padding: '3px 8px', fontSize: 11 }}>
                     +{repDiff}
                   </span>
                 )}
               </div>
-              <span style={{ fontSize: 12, fontWeight: 500, color: '#6E7D74' }}>{lastSet ? `letztes Mal ${lastSet.reps}` : `Ziel ${repRange(it)}`}</span>
+              <span style={{ fontSize: 12, fontWeight: 500, color: C.text3 }}>{lastSet ? `letztes Mal ${lastSet.reps}` : `Ziel ${repRange(it)}`}</span>
               <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
-                <button className="pm" aria-label="Wiederholungen verringern" onClick={() => setReps(draft.reps - 1)} style={{ background: 'rgba(14,26,20,.06)', border: 0, color: '#0E1A14' }}>
+                <button className="pm" aria-label="Wiederholungen verringern" onClick={() => setReps(draft.reps - 1)} style={{ background: 'rgba(14,26,20,.06)', border: 0, color: C.ink }}>
                   <Icon name="minus" size={18} sw={2.2} />
                 </button>
-                <button className="pm" aria-label="Wiederholungen erhöhen" onClick={() => setReps(draft.reps + 1)} style={{ background: '#0E1A14', border: 0, color: '#FFFFFF' }}>
+                <button className="pm" aria-label="Wiederholungen erhöhen" onClick={() => setReps(draft.reps + 1)} style={{ background: C.ink, border: 0, color: C.white }}>
                   <Icon name="plus" size={18} sw={2.2} />
                 </button>
               </div>
@@ -256,7 +251,7 @@ export function Training() {
                   className="chip a"
                   onClick={() => setEditIdx(editIdx === i ? null : i)}
                   aria-label={`Satz ${i + 1} korrigieren`}
-                  style={{ background: '#0E1A14', color: '#FFFFFF', flexShrink: 0, ...(cur ? { outline: '2px solid #B8E62A' } : {}) }}
+                  style={{ background: C.ink, color: C.white, flexShrink: 0, ...(cur ? { outline: `2px solid ${C.limeDark}` } : {}) }}
                 >
                   ✓ {i + 1} · {chipText(it.logged[i])}
                 </button>
@@ -264,14 +259,14 @@ export function Training() {
             }
             if (cur) {
               return (
-                <span key={i} className="chip" style={{ background: 'rgba(14,26,20,.06)', color: '#0E1A14', outline: '2px solid #B8E62A', flexShrink: 0 }}>
+                <span key={i} className="chip" style={{ background: 'rgba(14,26,20,.06)', color: C.ink, outline: `2px solid ${C.limeDark}`, flexShrink: 0 }}>
                   {i + 1} · läuft
                 </span>
               );
             }
             const t = it.targets[i] ?? it.targets[it.targets.length - 1];
             return (
-              <span key={i} className="chip" style={{ background: 'rgba(14,26,20,.06)', color: '#3E4D45', flexShrink: 0 }}>
+              <span key={i} className="chip" style={{ background: 'rgba(14,26,20,.06)', color: C.ink2, flexShrink: 0 }}>
                 {i + 1} · {t ? chipText({ kg: it.logged.length ? draft.kg : t.kg, reps: t.reps }) : '–'}
               </span>
             );
@@ -282,7 +277,7 @@ export function Training() {
       <div className="bottom" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <button className="primary" onClick={() => void submit()} style={{ flexGrow: 1, width: 'auto' }}>
           <span className="ic">
-            <Icon name="check" size={16} sw={3} color="#0E1A14" />
+            <Icon name="check" size={16} sw={3} color={C.ink} />
           </span>
           {editing ? `Satz ${setIdx + 1} speichern` : `Satz ${setIdx + 1} erledigt`}
         </button>

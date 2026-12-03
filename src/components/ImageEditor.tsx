@@ -3,6 +3,7 @@ import { Icon } from './Icon';
 import { focusPos } from './Img';
 import { resizeImage, storeCustomImage, useImage } from '../data/images';
 import type { Focus } from '../types';
+import { C } from '../theme';
 
 interface Props {
   file: string | null;
@@ -53,26 +54,26 @@ export function ImageEditor({ file, focus, customBase, onChange, onFocus }: Prop
             />
             <span
               aria-hidden="true"
-              style={{ position: 'absolute', left: `${f.x}%`, top: `${f.y}%`, width: 28, height: 28, marginLeft: -14, marginTop: -14, borderRadius: 999, border: '3px solid #FFFFFF', boxShadow: '0 0 0 2px #0E1A14', background: 'rgba(214,255,61,.5)', pointerEvents: 'none', boxSizing: 'border-box' }}
+              style={{ position: 'absolute', left: `${f.x}%`, top: `${f.y}%`, width: 28, height: 28, marginLeft: -14, marginTop: -14, borderRadius: 999, border: `3px solid ${C.white}`, boxShadow: `0 0 0 2px ${C.ink}`, background: 'rgba(214,255,61,.5)', pointerEvents: 'none', boxSizing: 'border-box' }}
             />
           </span>
         </div>
       ) : (
-        <div className="ph" style={{ height: 160, borderRadius: 20, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#2F4237', fontSize: 13, fontWeight: 600 }}>
+        <div className="ph" style={{ height: 160, borderRadius: 20, display: 'flex', alignItems: 'center', justifyContent: 'center', color: C.phText, fontSize: 13, fontWeight: 600 }}>
           {file ? 'Bild wird geladen oder fehlt (Token?)' : 'Noch kein Bild'}
         </div>
       )}
       {url && (
         <>
-          <span style={{ fontSize: 12, fontWeight: 600, color: '#6E7D74' }}>Tippe ins Bild, um den Ausschnitt zu setzen. Vorschau:</span>
+          <span style={{ fontSize: 12, fontWeight: 600, color: C.text3 }}>Tippe ins Bild, um den Ausschnitt zu setzen. Vorschau:</span>
           <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
             <span className="im" style={{ width: 62, height: 62, borderRadius: 999, flexShrink: 0, backgroundImage: `url(${url})`, backgroundPosition: focusPos(f) }} />
             <span className="im" style={{ flexGrow: 1, height: 84, borderRadius: 22, backgroundImage: `url(${url})`, backgroundPosition: focusPos(f) }} />
           </div>
         </>
       )}
-      {error && <span style={{ fontSize: 13, fontWeight: 600, color: '#A33A0C' }}>{error}</span>}
-      <button className="btn2 g" disabled={busy} onClick={() => input.current?.click()} style={{ justifyContent: 'center', color: '#0E1A14' }}>
+      {error && <span style={{ fontSize: 13, fontWeight: 600, color: C.down }}>{error}</span>}
+      <button className="btn2 g" disabled={busy} onClick={() => input.current?.click()} style={{ justifyContent: 'center', color: C.ink }}>
         <Icon name="image" size={18} />
         {busy ? 'Wird verkleinert …' : 'Eigenes Foto wählen'}
       </button>
