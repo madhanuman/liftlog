@@ -7,6 +7,8 @@ import { Training } from './screens/Training';
 import { Pause } from './screens/Pause';
 import { Finish } from './screens/Finish';
 import { Setup } from './screens/Setup';
+import { History } from './screens/History';
+import { SessionDetail } from './screens/SessionDetail';
 
 /** Läuft global: Ton 10 s vor Ende und am Ende der Pause, Rücksprung ins Training. */
 function RestWatcher() {
@@ -56,6 +58,9 @@ export function App() {
       break;
     case 'abschluss':
       screen = <Finish />;
+      break;
+    case 'verlauf':
+      screen = route[1] ? <SessionDetail key={route[1]} id={route[1]} /> : <History />;
       break;
     default:
       screen = <Home />;

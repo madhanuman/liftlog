@@ -212,11 +212,13 @@ export function useConfirm(): [ReactNode, (o: ConfirmOptions) => Promise<boolean
 }
 
 export function Toast({ text, onDone }: { text: string | null; onDone: () => void }) {
+  const done = useRef(onDone);
+  done.current = onDone;
   useEffect(() => {
     if (!text) return;
-    const t = setTimeout(onDone, 2600);
+    const t = setTimeout(() => done.current(), 2600);
     return () => clearTimeout(t);
-  }, [text, onDone]);
+  }, [text]);
   if (!text) return null;
   return (
     <div className="toast" role="status">
@@ -270,4 +272,12 @@ export function EditableNumber({
       {value}
     </button>
   );
+}
+
+/** Umleiten nach dem Rendern (kein Seiteneffekt im Render). */
+export function Redirect({ to }: { to: string }) {
+  useEffect(() => {
+    go(to, true);
+  }, [to]);
+  return <div className="screen plain" />;
 }
