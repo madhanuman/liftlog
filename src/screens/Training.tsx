@@ -156,9 +156,10 @@ export function Training() {
               <Icon name="list" size={18} />
             </button>
           </div>
-          <div style={{ position: 'absolute', left: 18, right: 18, bottom: 16, display: 'flex', flexDirection: 'column' }}>
-            <span style={{ fontSize: 28, fontWeight: 700, letterSpacing: -1, lineHeight: 1.1 }}>{base}</span>
-            <span style={{ fontSize: 14, fontWeight: 600, color: '#2F4237' }}>
+          <div aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '62%', background: 'linear-gradient(180deg, rgba(14,26,20,0) 0%, rgba(14,26,20,.45) 45%, rgba(14,26,20,.78) 100%)' }} />
+          <div style={{ position: 'absolute', left: 18, right: 18, bottom: 16, display: 'flex', flexDirection: 'column', color: '#FFFFFF', textShadow: '0 1px 8px rgba(14,26,20,.35)' }}>
+            <span style={{ fontSize: base.length > 22 ? 24 : 28, fontWeight: 700, letterSpacing: -1, lineHeight: 1.1 }}>{base}</span>
+            <span style={{ fontSize: 14, fontWeight: 600, color: 'rgba(255,255,255,.85)' }}>
               {detail ? `${detail} · ` : ''}
               {it.sets} × {repRange(it)}
               {superset && partner ? ` · Supersatz mit ${shortName(exById(plan, partner.exerciseId))}` : ''}
