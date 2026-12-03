@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { BackupChip, Nav, Sheet, SheetHead, useConfirm, useNow } from '../components/ui';
 import { Icon, PlayIcon } from '../components/Icon';
 import { Img } from '../components/Img';
+import { useGreetingImage } from '../data/greetings';
 import { go } from '../state/router';
 import { discardWorkout, skipOptionalInCycle, startWorkout, useApp } from '../state/store';
 import { nextWorkoutId, plannedCount, doneEntries, sortSessionsDesc } from '../lib/sessions';
@@ -13,6 +14,7 @@ import type { Workout } from '../types';
 
 export function Home() {
   const app = useApp();
+  const greet = useGreetingImage();
   const { plan, sessions, settings, active } = app;
   const now = useNow(active ? 1000 : 60_000);
   const nextId = nextWorkoutId(plan, sessions, settings.cycleSkipAfter);
@@ -64,16 +66,27 @@ export function Home() {
   return (
     <div className="screen grad">
       <div className="scroll">
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <div className="g" style={{ width: 44, height: 44, borderRadius: 999, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 16 }}>
-            {(settings.userName || 'S').slice(0, 1).toUpperCase()}
-          </div>
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <BackupChip />
+        <div style={greet ? { position: 'relative', margin: 'calc(-1 * var(--top)) -20px 0', padding: 'var(--top) 20px 0', height: 214, boxSizing: 'content-box' } : undefined}>
+          {greet && (
+            <Img
+              file={greet}
+              pos="center 28%"
+              as="div"
+              plain
+              style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 'calc(var(--top) + 250px)', WebkitMaskImage: 'linear-gradient(180deg, #000 0%, #000 58%, transparent 96%)', maskImage: 'linear-gradient(180deg, #000 0%, #000 58%, transparent 96%)' }}
+            />
+          )}
+          <div style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div className="g" style={{ width: 44, height: 44, borderRadius: 999, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 16 }}>
+              {(settings.userName || 'S').slice(0, 1).toUpperCase()}
+            </div>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              <BackupChip />
+            </div>
           </div>
         </div>
 
-        <h1 style={{ margin: '20px 0 20px', fontSize: 30, lineHeight: 1.12, fontWeight: 600, letterSpacing: -1 }}>
+        <h1 style={{ position: 'relative', margin: '20px 0 20px', fontSize: 30, lineHeight: 1.12, fontWeight: 600, letterSpacing: -1 }}>
           Hey {settings.userName}
           <br />
           <span style={{ color: '#6E7D74' }}>{active ? `${active.workoutName} läuft noch` : hero ? (hero.id === nextId ? `heute ist ${hero.name} dran` : `heute machst du ${hero.name}`) : 'leg einen Plan an'}</span>

@@ -18,6 +18,10 @@ export function setImageRepo(repo: string): void {
   repoName = repo;
 }
 
+export function imageRepo(): string {
+  return repoName;
+}
+
 export function retryFailedImages(): void {
   failed.clear();
   listeners.forEach((fn) => fn());

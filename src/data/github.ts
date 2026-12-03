@@ -116,6 +116,18 @@ export async function putFile(token: string, repo: string, path: string, base64:
   return json.content.sha;
 }
 
+/** Dateinamen in einem Ordner (leer, wenn es ihn nicht gibt). */
+export async function listDir(token: string, repo: string, path: string): Promise<string[]> {
+  try {
+    const res = await gh(token, `/repos/${repo}/contents/${enc(path)}`);
+    const json = (await res.json()) as { name: string; type: string }[];
+    return Array.isArray(json) ? json.filter((x) => x.type === 'file').map((x) => x.name) : [];
+  } catch (e) {
+    if (e instanceof GitHubError && e.status === 404) return [];
+    throw e;
+  }
+}
+
 export async function getRawBlob(token: string, repo: string, path: string): Promise<Blob> {
   const res = await gh(token, `/repos/${repo}/contents/${enc(path)}`, {}, 'application/vnd.github.raw');
   return res.blob();
