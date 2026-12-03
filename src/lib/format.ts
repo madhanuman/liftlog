@@ -154,7 +154,8 @@ export function recommendationText(rec: Recommendation, item: PlanItem, ex: Pick
   const nextKg = (rec.lastKg ?? 0) + ex.stepKg;
   const delta = rec.targets.reduce((n, t, i) => n + Math.max(0, t - (rec.last!.sets[i]?.reps ?? 0)), 0);
   return {
-    chip: { label: delta > 0 ? '→ +1 Wdh.' : '→ halten', tone: 'hold' },
+    // wie im Design: mehr Wdh. bei gleichem Gewicht = Lime «↑ +1 Wdh.»
+    chip: delta > 0 ? { label: `↑ +${Math.max(...rec.targets.map((t, i) => t - (rec.last!.sets[i]?.reps ?? t)), 1)} Wdh.`, tone: 'up' } : { label: '→ halten', tone: 'hold' },
     text: `${last}. Schaffst du ${item.sets} × ${item.repMax}, gehst du nächstes Mal auf ${fmtKg(Math.round(nextKg * 100) / 100)} kg.`,
   };
 }

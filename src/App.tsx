@@ -1,0 +1,69 @@
+import { useEffect, type ReactNode } from 'react';
+import { go, useRoute } from './state/router';
+import { confirmFinish, getState, restEnd, useApp } from './state/store';
+import { endSound, warnSound } from './lib/sound';
+import { Home } from './screens/Home';
+import { Training } from './screens/Training';
+import { Pause } from './screens/Pause';
+import { Finish } from './screens/Finish';
+import { Setup } from './screens/Setup';
+
+/** Läuft global: Ton 10 s vor Ende und am Ende der Pause, Rücksprung ins Training. */
+function RestWatcher() {
+  useEffect(() => {
+    let warnedFor: number | null = null;
+    const t = setInterval(() => {
+      const { active, settings } = getState();
+      const r = active?.rest;
+      if (!r || r.pausedLeftMs != null) return;
+      const left = r.endsAt - Date.now();
+      if (left > 10_500 && warnedFor === r.startedAt) warnedFor = null;
+      if (left <= 10_000 && left > 0 && warnedFor !== r.startedAt && r.durationSec > 15) {
+        warnedFor = r.startedAt;
+        if (settings.sound) warnSound();
+      }
+      if (left <= 0) {
+        if (settings.sound && left > -3000) endSound();
+        void restEnd();
+        if (window.location.hash === '#/pause') go('training', true);
+      }
+    }, 250);
+    return () => clearInterval(t);
+  }, []);
+  return null;
+}
+
+export function App() {
+  const app = useApp();
+  const route = useRoute();
+  const [r0] = route;
+
+  // Abschluss verlassen ohne «Fertig»: Auswahl so übernehmen (Standard: Nur heute)
+  useEffect(() => {
+    if (getState().finish && r0 !== 'abschluss') void confirmFinish();
+  }, [r0]);
+
+  if (!app.ready) return <div className="screen grad" />;
+  if (!app.setupDone) return <Setup />;
+
+  let screen: ReactNode;
+  switch (r0) {
+    case 'training':
+      screen = <Training />;
+      break;
+    case 'pause':
+      screen = <Pause />;
+      break;
+    case 'abschluss':
+      screen = <Finish />;
+      break;
+    default:
+      screen = <Home />;
+  }
+  return (
+    <>
+      {screen}
+      <RestWatcher />
+    </>
+  );
+}

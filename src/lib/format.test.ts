@@ -32,7 +32,7 @@ describe('Format', () => {
     const ex = { stepKg: 1.5, bodyweight: false };
     const t = recommendationText(recommend(item, ex, { date: 'd', sessionId: 's', sets: [10, 9, 8].map((reps) => ({ kg: 28.5, reps })) }), item, ex);
     expect(t.text).toBe('Letztes Mal 10 · 9 · 8. Schaffst du 3 × 10, gehst du nächstes Mal auf 30 kg.');
-    expect(t.chip.tone).toBe('hold');
+    expect(t.chip).toEqual({ label: '↑ +1 Wdh.', tone: 'up' });
     expect(t.text).not.toMatch(/ß/);
   });
 });

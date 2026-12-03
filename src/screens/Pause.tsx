@@ -1,0 +1,130 @@
+import { useEffect } from 'react';
+import { useNow } from '../components/ui';
+import { Icon, PauseIcon, PlayIcon } from '../components/Icon';
+import { Img } from '../components/Img';
+import { go } from '../state/router';
+import { restAdjust, restEnd, restToggle, updateSettings, useApp } from '../state/store';
+import { currentIndex, currentItem, restLeftMs } from '../lib/active';
+import { exById } from '../lib/planUtil';
+import { fmtClock, fmtKg, fmtRest, fmtTimer, shortName } from '../lib/format';
+import { unlockAudio } from '../lib/sound';
+
+export function Pause() {
+  const { active, plan, settings } = useApp();
+  const now = useNow(250);
+
+  useEffect(() => {
+    if (!active?.rest) go('training', true);
+  }, [active?.rest]);
+
+  if (!active?.rest) return <div className="screen plain" />;
+  const it = currentItem(active);
+  const idx = currentIndex(active);
+  const left = restLeftMs(active.rest, now) / 1000;
+  const paused = active.rest.pausedLeftMs != null;
+  const progress = Math.min(100, Math.max(0, (1 - left / active.rest.durationSec) * 100));
+  const ex = it ? exById(plan, it.exerciseId) : null;
+
+  // nächste Übung + bis zu 3 folgende offene
+  const upcoming = active.items.filter((x, i) => x.key !== it?.key && i > idx && x.status === 'todo' && x.logged.length < x.sets).slice(0, 3);
+  const thumbs = [it, ...upcoming].filter(Boolean) as NonNullable<typeof it>[];
+  const setNo = it ? it.logged.length + 1 : 1;
+  const target = it ? it.targets[it.logged.length] ?? it.targets[it.targets.length - 1] : null;
+  const kg = it && it.logged.length ? it.logged[it.logged.length - 1].kg : target?.kg ?? null;
+  const sameAsBefore = it ? it.logged.length > 0 : false;
+
+  return (
+    <div className="screen plain">
+      <Img file={ex?.image} focus={ex?.focus} pos="center 18%" as="div" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 'calc(100% - 374px)' }}>
+        <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 160, background: 'linear-gradient(180deg, rgba(244,241,231,0) 0%, #F4F1E7 100%)' }} />
+      </Img>
+
+      <div style={{ position: 'absolute', left: 20, right: 20, top: 'var(--top)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <button className="cb g a" aria-label="Zurück zum Training" onClick={() => go('training', true)}>
+          <Icon name="back" />
+        </button>
+        <span className="chip g" style={{ height: 44, boxSizing: 'border-box', padding: '0 16px', fontSize: 14 }}>
+          {active.workoutName} · {fmtClock((now - active.startedAt) / 1000)}
+        </span>
+        <button
+          className="cb g a"
+          aria-label={settings.sound ? 'Ton aus' : 'Ton an'}
+          aria-pressed={settings.sound}
+          onClick={() => {
+            unlockAudio();
+            void updateSettings({ sound: !settings.sound });
+          }}
+        >
+          <Icon name={settings.sound ? 'volume' : 'mute'} />
+        </button>
+      </div>
+
+      <div style={{ position: 'absolute', left: 20, right: 20, bottom: 'calc(var(--bottom) + 355px)', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
+        {[0, 1, 2, 3].map((i) => {
+          const t = thumbs[i];
+          if (!t) return <div key={i} style={{ width: 72 }} />;
+          const e = exById(plan, t.exerciseId);
+          return i === 0 ? (
+            <div key={t.key} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, width: 72 }}>
+              <span style={{ width: 64, height: 64, borderRadius: 999, padding: 3, boxSizing: 'border-box', border: '3px solid #0E1A14', background: '#F4F1E7', display: 'block' }}>
+                <Img file={e.image} focus={e.focus} style={{ width: '100%', height: '100%', borderRadius: 999 }} />
+              </span>
+              <span style={{ fontSize: 12, fontWeight: 700, textAlign: 'center', lineHeight: 1.25, height: 30 }}>{shortName(e)}</span>
+            </div>
+          ) : (
+            <div key={t.key} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, width: 72 }}>
+              <Img file={e.image} focus={e.focus} style={{ width: 52, height: 52, borderRadius: 999, border: '3px solid #F4F1E7' }} />
+              <span style={{ fontSize: 12, fontWeight: 600, color: '#3E4D45', textAlign: 'center', lineHeight: 1.25, height: 30 }}>{shortName(e)}</span>
+            </div>
+          );
+        })}
+      </div>
+
+      <div style={{ position: 'absolute', left: 20, right: 20, bottom: 'calc(var(--bottom) + 121px)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, textAlign: 'center' }}>
+        <span style={{ fontSize: 13, fontWeight: 600, color: '#56655C' }}>
+          {sameAsBefore || !ex ? `Pause · als Nächstes Satz ${setNo} von ${it?.sets ?? 1}` : `Pause · als Nächstes ${shortName(ex)}`}
+        </span>
+        <span style={{ fontSize: 20, fontWeight: 700, letterSpacing: -0.4 }}>
+          {target ? (kg ? `${fmtKg(kg)} kg × ${target.reps}` : `${target.reps} Wdh.`) : ''}
+        </span>
+        <span className="dot" style={{ fontSize: 104, marginTop: 10, letterSpacing: 0 }} role="timer" aria-label={`Noch ${Math.floor(left / 60)} Minuten ${Math.ceil(left % 60)} Sekunden`}>
+          {fmtTimer(left)}
+        </span>
+        <div style={{ width: 220, height: 6, borderRadius: 99, background: 'rgba(14,26,20,.1)', marginTop: 16, overflow: 'hidden' }}>
+          <div style={{ width: `${progress}%`, height: '100%', borderRadius: 99, background: '#0E1A14', transition: 'width .25s linear' }} />
+        </div>
+        <span style={{ fontSize: 12, fontWeight: 500, color: '#6E7D74' }}>
+          {paused ? 'angehalten · ' : ''}von {fmtRest(active.rest.durationSec)}
+        </span>
+      </div>
+
+      <div style={{ position: 'absolute', left: 20, right: 20, bottom: 'var(--bottom)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
+        <button className="cb g a" aria-label="15 Sekunden weniger" onClick={() => void restAdjust(-15)} style={{ width: 56, height: 56, fontSize: 14, fontWeight: 700 }}>
+          −15
+        </button>
+        <button
+          className="a"
+          aria-label={paused ? 'Pause fortsetzen' : 'Pause anhalten'}
+          onClick={() => void restToggle()}
+          style={{ width: 132, height: 64, borderRadius: 999, background: '#0E1A14', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 10px 30px rgba(14,26,20,.18)' }}
+        >
+          {paused ? <PlayIcon size={24} color="#D6FF3D" /> : <PauseIcon />}
+        </button>
+        <button className="cb g a" aria-label="15 Sekunden mehr" onClick={() => void restAdjust(15)} style={{ width: 56, height: 56, fontSize: 14, fontWeight: 700 }}>
+          +15
+        </button>
+        <button
+          className="cb g a"
+          aria-label="Pause überspringen"
+          onClick={() => {
+            void restEnd();
+            go('training', true);
+          }}
+          style={{ width: 56, height: 56 }}
+        >
+          <Icon name="skip" />
+        </button>
+      </div>
+    </div>
+  );
+}
