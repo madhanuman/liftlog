@@ -7,6 +7,7 @@ import { getState, laterCurrent, replaceCurrent, savePlan, skipCurrent, useApp }
 import { currentIndex, currentItem } from '../lib/active';
 import { lastPerformance, workingKg } from '../lib/progression';
 import { exById, uniqueId } from '../lib/planUtil';
+import { RELATED } from '../lib/catalog';
 import { baseName, fmtKg, shortName } from '../lib/format';
 import { sortSessionsDesc } from '../lib/sessions';
 import type { Exercise } from '../types';
@@ -36,13 +37,19 @@ export function Replace() {
     return m;
   }, [sessions]);
 
-  const options: Exercise[] = useMemo(() => {
-    if (!ex) return [];
+  const { same, similar } = useMemo(() => {
+    if (!ex) return { same: [] as Exercise[], similar: [] as Exercise[] };
     const pool = plan.exercises.filter((e) => e.id !== ex.id && !used.has(e.id));
-    const list = q.trim() ? pool.filter((e) => norm(e.name + ' ' + (e.short ?? '') + ' ' + e.muscle).includes(norm(q.trim()))) : pool.filter((e) => e.muscle === ex.muscle);
-    return list.sort((a, b) => (recency.get(a.id) ?? 1e9) - (recency.get(b.id) ?? 1e9));
+    const byRecency = (a: Exercise, b: Exercise) => (recency.get(a.id) ?? 1e9) - (recency.get(b.id) ?? 1e9) || a.name.localeCompare(b.name, 'de');
+    if (q.trim()) return { same: pool.filter((e) => norm(e.name + ' ' + (e.short ?? '') + ' ' + e.muscle).includes(norm(q.trim()))).sort(byRecency), similar: [] };
+    const rel = RELATED[ex.muscle] ?? [];
+    return {
+      same: pool.filter((e) => e.muscle === ex.muscle).sort(byRecency),
+      similar: pool.filter((e) => rel.includes(e.muscle)).sort((a, b) => rel.indexOf(a.muscle) - rel.indexOf(b.muscle) || byRecency(a, b)),
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [plan.exercises, ex, q, recency, active?.items]);
+  const options = [...same, ...similar];
 
   if (!active || !it || !ex) return <Redirect to="training" />;
 
@@ -59,6 +66,31 @@ export function Replace() {
     await savePlan({ ...getState().plan, exercises: [...getState().plan.exercises, e] });
     setQ('');
     setSel(id);
+  };
+
+  const row = (o: Exercise) => {
+    const on = chosen?.id === o.id;
+    return (
+      <button
+        key={o.id}
+        className="row"
+        onClick={() => setSel(o.id)}
+        aria-pressed={on}
+        style={on ? { background: '#FFFFFF', border: '2px solid #0E1A14', flexShrink: 0 } : { background: 'rgba(255,255,255,.55)', border: '2px solid transparent', flexShrink: 0 }}
+      >
+        <Img file={o.image} focus={o.focus} style={{ width: 56, height: 56, borderRadius: 18, flexShrink: 0 }} />
+        <span style={{ display: 'flex', flexDirection: 'column', gap: 2, flexGrow: 1, minWidth: 0 }}>
+          <span style={{ fontSize: 15, fontWeight: 700 }}>{baseName(o)}</span>
+          <span style={{ fontSize: 13, fontWeight: 500, color: '#56655C' }}>{lastLabel(o.id)}</span>
+        </span>
+        <span
+          aria-hidden="true"
+          style={{ width: 28, height: 28, borderRadius: 999, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, boxSizing: 'border-box', ...(on ? { background: '#D6FF3D' } : { border: '2px solid rgba(14,26,20,.2)' }) }}
+        >
+          {on && <Icon name="check" size={14} sw={3.2} color="#0E1A14" />}
+        </span>
+      </button>
+    );
   };
 
   const take = async () => {
@@ -91,35 +123,16 @@ export function Replace() {
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minHeight: 0, flex: '0 1 auto' }}>
-          <span style={{ fontSize: 12, fontWeight: 700, color: '#56655C' }}>{q.trim() ? 'Suche im Katalog' : `Gleicher Muskel · ${ex.muscle || 'ohne Angabe'}`}</span>
           <div className="hscroll" style={{ display: 'flex', flexDirection: 'column', gap: 8, overflowY: 'auto', minHeight: 0, flex: '0 1 auto' }}>
-            {options.map((o) => {
-              const on = chosen?.id === o.id;
-              return (
-                <button
-                  key={o.id}
-                  className="row"
-                  onClick={() => setSel(o.id)}
-                  aria-pressed={on}
-                  style={on ? { background: '#FFFFFF', border: '2px solid #0E1A14', flexShrink: 0 } : { background: 'rgba(255,255,255,.55)', border: '2px solid transparent', flexShrink: 0 }}
-                >
-                  <Img file={o.image} focus={o.focus} style={{ width: 56, height: 56, borderRadius: 18, flexShrink: 0 }} />
-                  <span style={{ display: 'flex', flexDirection: 'column', gap: 2, flexGrow: 1, minWidth: 0 }}>
-                    <span style={{ fontSize: 15, fontWeight: 700 }}>{baseName(o)}</span>
-                    <span style={{ fontSize: 13, fontWeight: 500, color: '#56655C' }}>{lastLabel(o.id)}</span>
-                  </span>
-                  <span
-                    aria-hidden="true"
-                    style={{ width: 28, height: 28, borderRadius: 999, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, boxSizing: 'border-box', ...(on ? { background: '#D6FF3D' } : { border: '2px solid rgba(14,26,20,.2)' }) }}
-                  >
-                    {on && <Icon name="check" size={14} sw={3.2} color="#0E1A14" />}
-                  </span>
-                </button>
-              );
-            })}
-            {!options.length && !q.trim() && (
-              <span style={{ fontSize: 13, fontWeight: 500, color: '#6E7D74', padding: '4px 4px 0' }}>Keine Alternative für diesen Muskel im Katalog. Such unten oder leg eine eigene Übung an.</span>
+            <span style={{ fontSize: 12, fontWeight: 700, color: '#56655C', flexShrink: 0 }}>{q.trim() ? 'Suche im Katalog' : `Gleicher Muskel · ${ex.muscle || 'ohne Angabe'}`}</span>
+            {same.map(row)}
+            {!same.length && !q.trim() && (
+              <span style={{ fontSize: 13, fontWeight: 500, color: '#6E7D74', padding: '0 4px', flexShrink: 0 }}>Keine Alternative für diesen Muskel im Katalog.{similar.length ? '' : ' Such unten oder leg eine eigene Übung an.'}</span>
             )}
+            {similar.length > 0 && (
+              <span style={{ fontSize: 12, fontWeight: 700, color: '#56655C', flexShrink: 0, marginTop: 6 }}>Ähnlich · {(RELATED[ex.muscle] ?? []).filter((m) => similar.some((e) => e.muscle === m)).join(', ')}</span>
+            )}
+            {similar.map(row)}
             {q.trim() && !exact && (
               <button className="row" onClick={() => void create()} style={{ background: 'rgba(255,255,255,.55)', border: '2px dashed rgba(14,26,20,.2)', flexShrink: 0 }}>
                 <span style={{ width: 56, height: 56, borderRadius: 18, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(14,26,20,.06)', flexShrink: 0 }}>

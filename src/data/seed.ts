@@ -1,6 +1,7 @@
 import seedPlan from '../../docs/seed/plan.json';
 import seedHistory from '../../docs/seed/history.json';
 import type { Plan, Session } from '../types';
+import { migratePlan } from '../lib/catalog';
 
 /** Kurznamen für kleine Flächen (Pause, Verlauf). */
 const SHORT: Record<string, string> = {
@@ -34,8 +35,9 @@ const SHORT: Record<string, string> = {
 export function seedPlanData(): Plan {
   const p = structuredClone(seedPlan) as unknown as Plan;
   p.exercises = p.exercises.map((e) => ({ ...e, short: e.short ?? SHORT[e.id] }));
-  p.updatedAt = new Date().toISOString();
-  return p;
+  const { plan } = migratePlan(p);
+  plan.updatedAt = new Date().toISOString();
+  return plan;
 }
 
 export function seedSessions(plan: Plan): Session[] {

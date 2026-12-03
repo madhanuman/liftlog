@@ -39,6 +39,8 @@ export interface Workout {
 
 export interface Plan {
   version: number;
+  /** Stand des Übungskatalogs (siehe lib/catalog.ts) */
+  catalog?: number;
   cycle: string[];
   finishImage: string | null;
   exercises: Exercise[];

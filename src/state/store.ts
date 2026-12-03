@@ -3,6 +3,7 @@ import type { BackupFile, Plan, Session, SetLog, Settings, Workout } from '../ty
 import { DEFAULT_SETTINGS } from '../types';
 import { kv, sessionsDb } from '../data/db';
 import { seedPlanData, seedSessions } from '../data/seed';
+import { migratePlan } from '../lib/catalog';
 import { backup, type BackupStatus } from '../data/backup';
 import { prefetchImages, setImageRepo } from '../data/images';
 import { buildBackup } from '../lib/backupFormat';
@@ -85,7 +86,7 @@ export function allImages(plan: Plan): (string | null)[] {
 }
 
 export async function init(): Promise<void> {
-  const [plan, settings, sessions, active, finish, setupDone, updatedAt] = await Promise.all([
+  const [storedPlan, settings, sessions, active, finish, setupDone, updatedAt] = await Promise.all([
     kv.get<Plan>('plan'),
     kv.get<Settings>('settings'),
     sessionsDb.all(),
@@ -94,6 +95,8 @@ export async function init(): Promise<void> {
     kv.get<boolean>('setupDone'),
     kv.get<string>('updatedAt'),
   ]);
+  const migrated = storedPlan ? migratePlan(storedPlan) : null;
+  const plan = migrated?.plan ?? null;
   const s = { ...DEFAULT_SETTINGS, ...(settings ?? {}) };
   setImageRepo(s.repo);
   backup.init(snapshot, () => state.settings.repo);
@@ -108,6 +111,7 @@ export async function init(): Promise<void> {
     updatedAt: updatedAt ?? state.updatedAt,
     backup: backup.status,
   });
+  if (migrated?.changed && setupDone) await savePlan(migrated.plan);
   if (plan) void prefetchImages(allImages(plan));
   if (navigator.storage?.persist) void navigator.storage.persist().catch(() => undefined);
 }
@@ -128,6 +132,7 @@ export async function setupFresh(): Promise<void> {
 
 export async function loadBackupFile(file: BackupFile, fromRemote: boolean): Promise<void> {
   const settings = { ...DEFAULT_SETTINGS, ...file.settings };
+  const migrated = migratePlan(file.plan);
   await kv.set('plan', file.plan);
   await kv.set('settings', settings);
   await sessionsDb.replaceAll(file.sessions);
@@ -136,8 +141,9 @@ export async function loadBackupFile(file: BackupFile, fromRemote: boolean): Pro
   setImageRepo(settings.repo);
   setState({ plan: file.plan, settings, sessions: file.sessions, setupDone: true, updatedAt: file.updatedAt });
   if (fromRemote) backup.markSynced(file.updatedAt);
-  else await touch(2000);
-  void prefetchImages(allImages(file.plan));
+  if (migrated.changed) await savePlan(migrated.plan);
+  else if (!fromRemote) await touch(2000);
+  void prefetchImages(allImages(migrated.plan));
 }
 
 /* ---------- Plan, Einstellungen ---------- */
