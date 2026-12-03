@@ -34,6 +34,20 @@ describe('Katalog', () => {
     expect(migratePlan(plan).changed).toBe(false);
   });
 
+  it('v2 → v3: Platzhalter-Bilder werden Muskelbilder, eigene Bilder bleiben', () => {
+    const p = seedPlanData();
+    const v2: Plan = {
+      ...p,
+      catalog: 2,
+      exercises: p.exercises.map((e) => (e.id === 'dips' ? { ...e, image: '45_dips.webp' } : e.id === 'hammer-curl' ? { ...e, image: 'custom/hammer.webp' } : e)),
+    };
+    const { plan, changed } = migratePlan(v2);
+    expect(changed).toBe(true);
+    expect(plan.exercises.find((e) => e.id === 'dips')?.image).toBe('m_trizeps.webp');
+    expect(plan.exercises.find((e) => e.id === 'hammer-curl')?.image).toBe('custom/hammer.webp');
+    expect(plan.exercises.length).toBe(p.exercises.length);
+  });
+
   it('lässt selbst umbenannte und gelöschte Übungen in Ruhe', () => {
     const before = oldPlan();
     before.exercises = before.exercises.map((e) => (e.id === 'brustgestuetztes-rudern' ? { ...e, name: 'Mein Rudern' } : e));
@@ -50,8 +64,8 @@ describe('Katalog', () => {
       expect(muscles.has(e.muscle)).toBe(true);
       expect(`${e.name} ${e.short}`).not.toMatch(/ß/);
     }
-    const images = p.exercises.map((e) => e.image);
-    expect(new Set(images).size).toBe(images.length);
+    const images = p.exercises.filter((e) => !CATALOG_V2.includes(e)).map((e) => e.image);
+    expect(images.every((i) => i && /\.webp$/.test(i))).toBe(true);
     for (const [m, rel] of Object.entries(RELATED)) {
       expect(muscles.has(m)).toBe(true);
       for (const r of rel) expect(muscles.has(r)).toBe(true);
