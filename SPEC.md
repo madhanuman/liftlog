@@ -103,7 +103,7 @@ Tokens:
 5. Bildschirm anlassen: Wake Lock API, Fallback falls nicht unterstützt
 6. Token-Einrichtung + Auto-Backup + Bilder laden
 
-**Phase 2**
+**Phase 2 – komplett (direkt nach Phase 1, ohne Rückfrage)**
 Verlauf, Ersetzen, Reihenfolge, Abschluss mit «Nur heute / Im Plan speichern», Einstellungen, Plan-Editor mit Bild + Ausschnitt, CSV/JSON-Export und -Import.
 
 ## 10. Hinweise iOS

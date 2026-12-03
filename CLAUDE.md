@@ -13,10 +13,15 @@ Lies zuerst `SPEC.md`. Dort stehen Funktionen, Datenmodell, Progressionslogik, B
 - Design aus `docs/design/*.dc.html` übernehmen (Masse, Farben, Texte). Keine generische UI-Bibliothek, die den Look ändert.
 
 ## Arbeitsweise (Wunsch des Nutzers)
-- Antworten kurz und direkt, ausführlich nur auf Nachfrage.
-- Bei grösseren Schritten zuerst den Ansatz kurz vorschlagen und um ein Okay fragen. Kleine Verbesserungen am bestehenden Code ohne Rückfrage.
-- Nach einem Build: kurz sagen, was fertig ist und wie man es testet. Keine lange Liste der Änderungen.
-- In Etappen arbeiten (SPEC Abschnitt 9). Jede Etappe muss lauffähig sein: `npm run build` und `npm test` grün, danach Commit und Push auf `main`.
+- **Autonom bauen:** Phase 1 und Phase 2 komplett umsetzen, ohne zwischendurch um ein Okay zu fragen. Offene Detailfragen selbst sinnvoll entscheiden (SPEC und Design sind die Leitplanken) und am Schluss kurz auflisten.
+- Nur stoppen, wenn etwas ohne den Nutzer nicht geht (z.B. Repo-Einstellungen auf GitHub). Dann kurz sagen, was er tun muss, und mit dem Rest weitermachen.
+- In Etappen committen (SPEC Abschnitt 9). Vor jedem Commit `npm run build` und `npm test` grün, danach Push auf `main`.
+- Antworten kurz und direkt. Am Ende: was fertig ist, wie man es auf dem iPhone installiert und testet, welche Entscheide getroffen wurden. Keine lange Liste der Änderungen.
+
+## Was der Nutzer selbst tun muss (in README.md unter «Einrichtung» dokumentieren)
+1. Repo `liftlog` → Settings → Pages → Source: **GitHub Actions** (einmalig).
+2. Fine-grained Token erstellen: github.com → Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token. Repository access: «Only select repositories» → `liftlog-data`. Permissions → Repository permissions → **Contents: Read and write**. Ablauf: 1 Jahr. Token kopieren und in der App bei der Einrichtung einfügen.
+3. iPhone: App-URL in Chrome öffnen → Teilen → «Zum Home-Bildschirm».
 
 ## Befehle
 - `npm run dev`: Dev-Server (`--host` fürs Testen auf dem iPhone im gleichen WLAN)
