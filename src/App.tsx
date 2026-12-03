@@ -7,6 +7,7 @@ import { Training } from './screens/Training';
 import { Pause } from './screens/Pause';
 import { Finish } from './screens/Finish';
 import { Setup } from './screens/Setup';
+import { SwipeTabs } from './components/SwipeTabs';
 import { History } from './screens/History';
 import { SessionDetail } from './screens/SessionDetail';
 import { Settings } from './screens/Settings';
@@ -53,6 +54,7 @@ export function App() {
   if (!app.setupDone) return <Setup />;
 
   let screen: ReactNode;
+  let tab = -1;
   switch (r0) {
     case 'training':
       screen = <Training />;
@@ -71,9 +73,11 @@ export function App() {
       break;
     case 'verlauf':
       screen = route[1] ? <SessionDetail key={route[1]} id={route[1]} /> : <History />;
+      if (!route[1]) tab = 1;
       break;
     case 'einstellungen':
       screen = <Settings />;
+      tab = 2;
       break;
     case 'plan':
       if (route[1] === 'einheit' && route[2]) screen = <WorkoutEdit key={route[2]} id={route[2]} />;
@@ -82,10 +86,11 @@ export function App() {
       break;
     default:
       screen = <Home />;
+      tab = 0;
   }
   return (
     <>
-      {screen}
+      {tab >= 0 ? <SwipeTabs index={tab}>{screen}</SwipeTabs> : screen}
       <RestWatcher />
     </>
   );
