@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { CATALOG_V2, CATALOG_VERSION, RELATED, migratePlan } from './catalog';
+import { CATALOG_V2, CATALOG_VERSION, RELATED, migratePlan, moveToFront } from './catalog';
+import rawSeed from '../../docs/seed/plan.json';
 import { seedPlanData } from '../data/seed';
 import type { Plan } from '../types';
 
@@ -46,6 +47,26 @@ describe('Katalog', () => {
     expect(plan.exercises.find((e) => e.id === 'dips')?.image).toBe('m_trizeps.webp');
     expect(plan.exercises.find((e) => e.id === 'hammer-curl')?.image).toBe('custom/hammer.webp');
     expect(plan.exercises.length).toBe(p.exercises.length);
+  });
+
+  it('v3 → v4: Beinpresse in Limbs A zuerst, Rest und Supersätze unverändert', () => {
+    const v3 = { ...(structuredClone(rawSeed) as unknown as Plan), catalog: 3 };
+    const before = v3.workouts.find((w) => w.id === 'limbs-a')!.items.map((x) => x.exerciseId);
+    const { plan } = migratePlan(v3);
+    const after = plan.workouts.find((w) => w.id === 'limbs-a')!.items;
+    expect(after[0].exerciseId).toBe('beinpresse');
+    expect(after.slice(1).map((x) => x.exerciseId)).toEqual(before.filter((id) => id !== 'beinpresse'));
+    expect(after.filter((x) => x.supersetWithNext).map((x) => x.exerciseId)).toEqual(['bayesian-curl', 'preacher-curl', 'sitzender-beinbeuger']);
+    expect(plan.workouts.find((w) => w.id === 'limbs-b')).toEqual(v3.workouts.find((w) => w.id === 'limbs-b'));
+  });
+
+  it('moveToFront löst Supersätze mit der verschobenen Übung', () => {
+    const it = (exerciseId: string, supersetWithNext = false, restSec: number | null = 60) => ({ exerciseId, sets: 3, repMin: 8, repMax: 12, startKg: null, restSec, supersetWithNext, optional: false });
+    const w = { id: 'w', name: 'W', kind: '', image: null, optionalInCycle: false, items: [it('a'), it('b', true, null), it('c', true, null), it('d', false, 90)] };
+    const r = moveToFront(w, 'c');
+    expect(r.items.map((x) => x.exerciseId)).toEqual(['c', 'a', 'b', 'd']);
+    expect(r.items.find((x) => x.exerciseId === 'b')).toMatchObject({ supersetWithNext: false, restSec: null });
+    expect(r.items[0]).toMatchObject({ supersetWithNext: false, restSec: 90 });
   });
 
   it('lässt selbst umbenannte und gelöschte Übungen in Ruhe', () => {

@@ -5,7 +5,7 @@ import { Img } from '../components/Img';
 import { useGreetingImage } from '../data/greetings';
 import { go } from '../state/router';
 import { discardWorkout, skipOptionalInCycle, startWorkout, useApp } from '../state/store';
-import { nextWorkoutId, plannedCount, doneEntries, sortSessionsDesc } from '../lib/sessions';
+import { nextWorkoutId, plannedCount, doneEntries, sessionsThisWeek, sortSessionsDesc } from '../lib/sessions';
 import { estimateMinutes, workoutSummary } from '../lib/planUtil';
 import { fmtClock, fmtDateRel } from '../lib/format';
 import { currentIndex } from '../lib/active';
@@ -60,6 +60,7 @@ export function Home() {
       ? `${hero.items.length} Übungen · ca. ${estimateMinutes(hero, settings.defaultRestSec)} Min`
       : '';
 
+  const week = sessionsThisWeek(sessions, new Date(now));
   const lastDone = last ? doneEntries(last).length : 0;
   const lastTotal = last ? plannedCount(last, plan) : 0;
   const pct = lastTotal ? Math.min(100, Math.round((lastDone / lastTotal) * 100)) : 0;
@@ -118,11 +119,6 @@ export function Home() {
                   {summary.down > 0 && <span className="chip" style={TONE.down}>↓ {summary.down} reduzieren</span>}
                   {summary.hold > 0 && <span className="chip" style={TONE.hold}>{summary.hold} halten</span>}
                   {summary.fresh > 0 && <span className="chip" style={TONE.hold}>{summary.fresh} neu</span>}
-                  {!active && hero.id === nextId && afterSkip && (
-                    <button className="chip a" onClick={() => void skipOptionalInCycle().then(() => setPicked(null))} style={{ background: 'transparent', color: C.ink, boxShadow: 'inset 0 0 0 1.5px rgba(14,26,20,.2)' }}>
-                      Überspringen → {afterSkip.name}
-                    </button>
-                  )}
                 </div>
               )}
             </div>
@@ -131,7 +127,20 @@ export function Home() {
 
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', margin: '24px 0 12px' }}>
           <span style={{ fontSize: 16, fontWeight: 700 }}>Zyklus</span>
-          <span style={{ fontSize: 13, fontWeight: 600, color: C.text2 }}>Einheit wählen</span>
+          {!active && afterSkip && nextWorkout ? (
+            // bewusst dezent: Limbs B ist optional, soll aber nicht zum Auslassen einladen
+            <button
+              className="a"
+              aria-label={`${nextWorkout.name} auslassen, weiter mit ${afterSkip.name}`}
+              onClick={() => void skipOptionalInCycle().then(() => setPicked(null))}
+              style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 13, fontWeight: 600, color: C.text3, padding: '4px 0' }}
+            >
+              <Icon name="skip" size={14} />
+              {nextWorkout.name} auslassen
+            </button>
+          ) : (
+            <span style={{ fontSize: 13, fontWeight: 600, color: C.text2 }}>Einheit wählen</span>
+          )}
         </div>
 
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
@@ -162,7 +171,12 @@ export function Home() {
           </button>
         </div>
 
-        <div style={{ margin: '24px 0 12px', fontSize: 16, fontWeight: 700 }}>Zuletzt</div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', margin: '24px 0 12px' }}>
+          <span style={{ fontSize: 16, fontWeight: 700 }}>Zuletzt</span>
+          <span style={{ fontSize: 13, fontWeight: 600, color: C.text2 }}>
+            {week} {week === 1 ? 'Einheit' : 'Einheiten'} diese Woche
+          </span>
+        </div>
         {last ? (
           <button className="g a" onClick={() => go(`verlauf/${last.id}`)} style={{ width: '100%', borderRadius: 24, padding: '10px 14px 10px 10px', display: 'flex', alignItems: 'center', gap: 12, textAlign: 'left' }}>
             <Img file={lastWorkout?.image} focus={lastWorkout?.focus} style={{ width: 56, height: 56, borderRadius: 18, flexShrink: 0 }} />

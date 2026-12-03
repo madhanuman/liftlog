@@ -56,6 +56,55 @@ export function topSeries(sessions: Session[], exerciseId: string, limit = 8): S
   return out.reverse();
 }
 
+/** Geschätztes 1RM (Epley): kg × (1 + Wdh./30). Ohne Gewicht: null. */
+export function e1rm(set: SetLog): number | null {
+  if (!set.kg) return null;
+  return set.kg * (1 + set.reps / 30);
+}
+
+export interface StrengthPoint extends SeriesPoint {
+  /** geschätztes 1RM; bei reinem Körpergewicht die Wdh. */
+  value: number;
+}
+
+/**
+ * Kraftverlauf pro Einheit (älteste zuerst): bester Satz nach geschätztem 1RM.
+ * So zeigt das Diagramm auch Fortschritt, wenn nur die Wdh. steigen (Double Progression).
+ */
+export function strengthSeries(sessions: Session[], exerciseId: string, limit = 8): StrengthPoint[] {
+  const out: StrengthPoint[] = [];
+  for (const s of sortSessionsDesc(sessions)) {
+    const e = s.entries.find((x) => x.exerciseId === exerciseId && x.sets.length);
+    if (!e) continue;
+    let best: StrengthPoint | null = null;
+    for (const set of e.sets) {
+      const v = e1rm(set);
+      if (v != null && (!best || v > best.value)) best = { sessionId: s.id, date: s.date, kg: set.kg ?? 0, reps: set.reps, value: v };
+    }
+    if (!best) {
+      const reps = Math.max(...e.sets.map((x) => x.reps));
+      best = { sessionId: s.id, date: s.date, kg: 0, reps, value: reps };
+    }
+    out.push(best);
+    if (out.length >= limit) break;
+  }
+  return out.reverse();
+}
+
+/** Montag der Woche (lokal) als YYYY-MM-DD. */
+export function weekStart(today: Date): string {
+  const d = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+/** Einheiten mit mindestens einem Satz in der laufenden Woche (ab Montag). */
+export function sessionsThisWeek(sessions: Session[], today: Date = new Date()): number {
+  const from = weekStart(today);
+  return sessions.filter((s) => s.date >= from && doneEntries(s).length > 0).length;
+}
+
 export function bestSet(sessions: Session[], exerciseId: string): SetLog | null {
   const all: SetLog[] = [];
   for (const s of sessions) for (const e of s.entries) if (e.exerciseId === exerciseId) all.push(...e.sets);

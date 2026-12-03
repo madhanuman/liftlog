@@ -3,7 +3,7 @@ import { Nav } from '../components/ui';
 import { Img } from '../components/Img';
 import { go } from '../state/router';
 import { useApp } from '../state/store';
-import { bestSet, exercisesWithHistory, plannedCount, doneEntries, setCount, sortSessionsDesc, topSeries } from '../lib/sessions';
+import { bestSet, exercisesWithHistory, plannedCount, doneEntries, setCount, sortSessionsDesc, strengthSeries } from '../lib/sessions';
 import { evaluate, rangeOf } from '../lib/progression';
 import { exById } from '../lib/planUtil';
 import { fmtDateRel, fmtKg, monthShort, shortName } from '../lib/format';
@@ -29,14 +29,14 @@ export function History() {
   const exIds = useMemo(() => exercisesWithHistory(sessions), [sessions]);
   const [sel, setSel] = useState<string | null>(null);
   const cur = sel && exIds.includes(sel) ? sel : exIds[0];
-  const series = useMemo(() => (cur ? topSeries(sessions, cur, 8) : []), [sessions, cur]);
+  const series = useMemo(() => (cur ? strengthSeries(sessions, cur, 8) : []), [sessions, cur]);
   const list = useMemo(() => sortSessionsDesc(sessions), [sessions]);
 
   const ex = cur ? exById(plan, cur) : null;
   const byKg = series.some((p) => p.kg > 0);
-  const vals = series.map((p) => (byKg ? p.kg : p.reps));
+  const vals = series.map((p) => p.value);
   const max = Math.max(...vals, 0);
-  const min = Math.min(...vals) * 0.8;
+  const min = Math.min(...vals) * 0.85;
   const best = useMemo(() => {
     if (!cur) return null;
     if (byKg) return bestSet(sessions, cur);
@@ -44,9 +44,11 @@ export function History() {
     for (const s of sessions) for (const e of s.entries) if (e.exerciseId === cur) for (const x of e.sets) reps = Math.max(reps, x.reps);
     return { kg: 0, reps };
   }, [sessions, cur, byKg]);
-  const delta = vals.length > 1 ? Math.round((vals[vals.length - 1] - vals[0]) * 100) / 100 : null;
+  // Veränderung über die gezeigten Einheiten: Kraft in %, bei Körpergewicht in Wdh.
+  const delta = vals.length > 1 ? (byKg ? Math.round((vals[vals.length - 1] / vals[0] - 1) * 100) : vals[vals.length - 1] - vals[0]) : null;
+  const fmtVal = (v: number) => (byKg ? String(Math.round(v)) : String(v));
   const months = [...new Set(series.map((p) => monthShort(p.date)))];
-  const unit = byKg ? 'kg' : 'Wdh.';
+  const unit = byKg ? '%' : 'Wdh.';
 
   return (
     <div className="screen grad55">
@@ -91,14 +93,14 @@ export function History() {
                 </div>
                 {delta != null && (
                   <span className="chip" style={delta > 0 ? TONE.up : delta < 0 ? TONE.down : TONE.hold}>
-                    {delta > 0 ? '↑' : delta < 0 ? '↓' : '→'} {fmtKg(Math.abs(delta))} {unit}
+                    {delta > 0 ? '↑' : delta < 0 ? '↓' : '→'} {Math.abs(delta)} {unit}
                   </span>
                 )}
               </div>
 
               <div
                 role="img"
-                aria-label={`${shortName(ex)}: Topsatz der letzten ${series.length} Einheiten, zuletzt ${byKg ? fmtKg(vals[vals.length - 1]) + ' kg' : vals[vals.length - 1] + ' Wdh.'}`}
+                aria-label={`${shortName(ex)}: ${byKg ? 'geschätztes Maximum' : 'beste Wdh.'} der letzten ${series.length} Einheiten, zuletzt ${fmtVal(vals[vals.length - 1])}${byKg ? ' kg' : ' Wdh.'}`}
                 style={{ display: 'flex', alignItems: 'flex-end', gap: 8, height: 150, paddingTop: 8, borderTop: '1px solid rgba(14,26,20,.08)' }}
               >
                 {Array.from({ length: Math.max(0, 8 - series.length) }, (_, i) => (
@@ -112,11 +114,11 @@ export function History() {
                     <button
                       key={p.sessionId}
                       className="a"
-                      aria-label={`${fmtDateRel(p.date)}: ${byKg ? fmtKg(p.kg) + ' kg × ' + p.reps : p.reps + ' Wdh.'}`}
+                      aria-label={`${fmtDateRel(p.date)}: ${byKg ? `${fmtKg(p.kg)} kg × ${p.reps}, Maximum ca. ${fmtVal(v)} kg` : p.reps + ' Wdh.'}`}
                       onClick={() => go(`verlauf/${p.sessionId}`)}
                       style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', gap: 6, height: '100%' }}
                     >
-                      <span style={{ fontSize: 11, fontWeight: 700, color: C.ink2 }}>{lastBar ? (byKg ? fmtKg(v) : v) : ''}</span>
+                      <span style={{ fontSize: 11, fontWeight: 700, color: C.ink2 }}>{lastBar ? fmtVal(v) : ''}</span>
                       <span
                         style={{
                           display: 'block',
@@ -136,6 +138,9 @@ export function History() {
                   <span key={m}>{m}</span>
                 ))}
               </div>
+              <span style={{ fontSize: 11, fontWeight: 500, color: C.text3, marginTop: -8 }}>
+                {byKg ? 'Balken: geschätztes Maximum (1RM) aus kg × Wdh.' : 'Balken: beste Wdh. pro Einheit'}
+              </span>
             </div>
           ) : (
             <div className="g" style={{ borderRadius: 24, padding: '18px 16px', fontSize: 14, fontWeight: 500, color: C.text2 }}>Noch kein Verlauf. Nach dem ersten Training siehst du hier deine Topsätze.</div>

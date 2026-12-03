@@ -5,6 +5,7 @@ import { go } from '../state/router';
 import { confirmFinish, setFinishChoice, useApp } from '../state/store';
 import { setCount, volume } from '../lib/sessions';
 import { recommendFor } from '../lib/progression';
+import { sessionRecords, type PersonalRecord } from '../lib/records';
 import { exById } from '../lib/planUtil';
 import { baseName, fmtDateLong, fmtDuration, fmtKg, shortName } from '../lib/format';
 import type { Change } from '../lib/active';
@@ -19,6 +20,11 @@ function changeText(c: Change, plan: Plan, names: Record<string, string>): { tit
   if (c.kind === 'replace') return { title: `${n(c.from)} → ${n(c.to)}`, sub: 'Heute ersetzt. Soll das so bleiben?' };
   if (c.kind === 'skip') return { title: `${n(c.exerciseId)} übersprungen`, sub: 'Heute ausgelassen. Auch aus dem Plan nehmen?' };
   return { title: 'Reihenfolge geändert', sub: 'Heute anders trainiert. Soll das so bleiben?' };
+}
+
+function recordLabel(x: PersonalRecord): string {
+  if (x.kind === 'kg') return `Neu: ${fmtKg(x.kg)} kg × ${x.reps}`;
+  return x.kg ? `+${x.reps - x.prev} Wdh. bei ${fmtKg(x.kg)} kg` : `+${x.reps - x.prev} Wdh. (${x.reps})`;
 }
 
 export function Finish() {
@@ -42,6 +48,8 @@ export function Finish() {
     const rank = { up: 0, down: 1, hold: 2, new: 3 } as const;
     return list.sort((a, b) => rank[a.trend] - rank[b.trend]);
   }, [session, plan, sessions]);
+
+  const records = useMemo(() => (session ? sessionRecords(sessions, session) : []), [sessions, session]);
 
   if (!finish || !session) return <div className="screen plain" />;
 
@@ -85,6 +93,20 @@ export function Finish() {
               </div>
             ))}
           </div>
+
+          {records.length > 0 && (
+            <div className="g" style={{ borderRadius: 26, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <span style={{ fontSize: 15, fontWeight: 700 }}>{records.length === 1 ? 'Neuer Rekord' : `${records.length} neue Rekorde`}</span>
+              {records.map((x) => (
+                <div key={x.exerciseId} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  <span style={{ fontSize: 14, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{shortName(exById(plan, x.exerciseId))}</span>
+                  <span className="chip" style={{ ...TONE.up, padding: '4px 10px', flexShrink: 0 }}>
+                    {recordLabel(x)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
 
           {next.length > 0 && (
             <div className="g" style={{ borderRadius: 26, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 10 }}>

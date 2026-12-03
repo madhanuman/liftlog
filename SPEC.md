@@ -25,7 +25,8 @@ Kein Aufwärmrechner, keine Notizen pro Übung, keine RIR-Erfassung, kein Scheib
 Seed: `docs/seed/plan.json` (Katalog der Übungen + 4 Einheiten). Beim ersten Start wird er in die IndexedDB geladen. Danach ist der Plan in der App bearbeitbar.
 
 - Split Torso/Limbs. **Zyklus:** Torso A → Limbs A → Torso B → (Limbs B, optional) → wieder Torso A.
-- `optionalInCycle: true` (Limbs B): Home schlägt sie nur vor, wenn die letzte Einheit Torso B war **und** der Nutzer sie nicht übersprungen hat. Zusätzlich gibt es «Überspringen → Torso A».
+- `optionalInCycle: true` (Limbs B): Home schlägt sie nur vor, wenn die letzte Einheit Torso B war **und** der Nutzer sie nicht übersprungen hat. Auslassen geht über einen dezenten Textknopf «Limbs B auslassen» beim Zyklus (Fokus Oberkörper, aber nicht zum Auslassen einladen).
+- Limbs A beginnt mit der Beinpresse (Beine frisch, danach die Arm-Supersätze).
 - `optional: true` auf einer Übung (Bauch): Sie wird angezeigt, kann aber ohne Nachfrage weggelassen werden.
 - `supersetWithNext: true`: Diese Übung und die nächste im Wechsel. Nach der ersten folgt keine Pause, die Pause der zweiten gilt für das Paar.
 - Übungen kommen in mehreren Einheiten vor (z.B. `kabel-seitheben`, `sitzender-beinbeuger`). Der **Verlauf und die Vorwerte gehören zur Übung (exerciseId)**, nicht zur Einheit.
@@ -55,13 +56,13 @@ sonst                                                  → → halten       (gle
 
 ## 5. Screens (Design: `docs/design/`, siehe Abschnitt 8)
 
-1. **Home** (`Main.dc.html`): Begrüssung, grosse Karte «Nächste Einheit im Zyklus» mit Bild, Start und Zusammenfassung der Empfehlungen. Zyklus als Kreise (aktuelle markiert, Limbs B gestrichelt = optional), «Frei» = beliebige Einheit wählen. «Zuletzt» mit Fortschrittsring. Status «Gesichert» (Backup). Schwebende Navigation: Home / Verlauf / Einstellungen + Lime-Play-Knopf.
+1. **Home** (`Main.dc.html`): Begrüssung, grosse Karte «Nächste Einheit im Zyklus» mit Bild, Start und Zusammenfassung der Empfehlungen. Zyklus als Kreise (aktuelle markiert, Limbs B gestrichelt = optional), «Frei» = beliebige Einheit wählen. «Zuletzt» mit Fortschrittsring und «x Einheiten diese Woche» (ab Montag). Status «Gesichert» (Backup). Schwebende Navigation: Home / Verlauf / Einstellungen + Lime-Play-Knopf.
 2. **Training** (`Training.dc.html`): Bild der Übung, «Übung x von n», Knöpfe Ersetzen und Reihenfolge. Chip mit der Empfehlung. Satzkarte mit Doto-Zahlen für kg und Wdh., ±-Knöpfe (kg in `stepKg`, Wdh. ±1). Satz-Chips (erledigt / läuft / geplant), Knopf «Satz n erledigt», Überspringen. Stoppuhr der Einheit oben, Beenden.
 3. **Pausentimer** (`Pause.dc.html`): startet automatisch nach «Satz erledigt», Dauer = `restSec` (Supersatz siehe oben). Grosser Doto-Countdown, −15 / Pause / +15 / Überspringen, Vorschau der nächsten Übungen. Ton kurz vor und am Ende. Der Timer basiert auf einem **Zeitstempel (`endsAt`)**, nicht auf Intervallen, damit er nach Sperre oder Hintergrund stimmt.
 4. **Übung ersetzen** (`Ersetzen.dc.html`): Fenster mit Alternativen für den gleichen Muskel (aus dem Katalog, mit Vorwerten), Suche im Katalog, eigene Übung anlegen, «Später machen» (ans Ende) und «Überspringen».
 5. **Reihenfolge** (`Reihenfolge.dc.html`): Erledigte und laufende Übungen sind fixiert. Die restlichen lassen sich verschieben: antippen + ↑/↓, in der App zusätzlich per Drag & Drop (z.B. `@dnd-kit`).
-6. **Abschluss** (`Abschluss.dc.html`): Bild `31_abschluss.webp`, Dauer, Volumen (Σ kg × Wdh.), Sätze. «Nächstes Mal» mit Empfehlungen. **Für jede Änderung am Ablauf** (Ersetzt, Reihenfolge, Übersprungen) die Wahl **«Nur heute» / «Im Plan speichern»** (Standard: Nur heute). Danach Backup auslösen.
-7. **Verlauf** (`Verlauf.dc.html`): Übung wählen, bester Satz, Balkendiagramm Topsatz-Gewicht pro Einheit (letzte 8, die letzte in Lime), Liste der Einheiten. Antippen einer Einheit → Details (alle Sätze, nachträglich korrigierbar).
+6. **Abschluss** (`Abschluss.dc.html`): Bild `31_abschluss.webp`, Dauer, Volumen (Σ kg × Wdh.), Sätze. «Neuer Rekord» (neues Höchstgewicht oder mehr Wdh. bei gleichem/höherem Gewicht als je zuvor). «Nächstes Mal» mit Empfehlungen. **Für jede Änderung am Ablauf** (Ersetzt, Reihenfolge, Übersprungen) die Wahl **«Nur heute» / «Im Plan speichern»** (Standard: Nur heute). Danach Backup auslösen.
+7. **Verlauf** (`Verlauf.dc.html`): Übung wählen, bester Satz, Balkendiagramm **geschätztes 1RM** pro Einheit (Epley: kg × (1 + Wdh./30), bester Satz der Einheit; bei Körpergewicht die Wdh.), damit auch reine Wdh.-Steigerungen sichtbar sind. Letzte 8, die letzte in Lime, Veränderung in %, Liste der Einheiten. Antippen einer Einheit → Details (alle Sätze, nachträglich korrigierbar).
 8. **Einstellungen** (`Einstellungen.dc.html`): Backup-Karte (Repo, letzter Stand, Token ändern, «Sichern»), Schalter für Pausentimer automatisch, Ton und Bildschirm anlassen. Standardpause, Standard-Gewichtsschritt. Plan bearbeiten (Einheiten, Übungen, Sätze, Wdh., Pause, Bild + Ausschnitt). Export als CSV und JSON, Import von JSON.
 
 Zusätzlich: **Einrichtung beim ersten Start**: Token einfügen, Verbindung testen, vorhandenes Backup laden (neues Gerät) oder neu anfangen.

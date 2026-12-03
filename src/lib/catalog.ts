@@ -1,7 +1,7 @@
-import type { Exercise, Plan } from '../types';
+import type { Exercise, Plan, Workout } from '../types';
 
-/** Stand des Übungskatalogs. Höher = neue Übungen/Umbenennungen werden einmalig ergänzt. */
-export const CATALOG_VERSION = 3;
+/** Stand des Übungskatalogs/Plans. Höher = neue Übungen, Umbenennungen oder Planänderungen werden einmalig angewendet. */
+export const CATALOG_VERSION = 4;
 
 const ex = (id: string, name: string, short: string, muscle: string, image: string, stepKg: number, bodyweight = false): Exercise => ({
   id,
@@ -84,7 +84,30 @@ export function migratePlan(plan: Plan): { plan: Plan; changed: boolean } {
       return target && e.image === V2_IMAGES[e.id] ? { ...e, image: target.image } : e;
     });
   }
-  return { plan: { ...plan, exercises, catalog: CATALOG_VERSION }, changed: true };
+  let workouts = plan.workouts;
+  if (from < 4) {
+    // v4: Beine in Limbs A zuerst trainieren (frisch statt nach den Arm-Supersätzen)
+    workouts = workouts.map((w) => (w.id === 'limbs-a' ? moveToFront(w, 'beinpresse') : w));
+  }
+  return { plan: { ...plan, exercises, workouts, catalog: CATALOG_VERSION }, changed: true };
+}
+
+/** Übung an den Anfang einer Einheit schieben; Supersatz-Verbindungen mit ihr werden gelöst. */
+export function moveToFront(w: Workout, exerciseId: string): Workout {
+  const i = w.items.findIndex((x) => x.exerciseId === exerciseId);
+  if (i <= 0) return w;
+  const items = w.items.map((x) => ({ ...x }));
+  const [moved] = items.splice(i, 1);
+  const prev = items[i - 1];
+  if (prev?.supersetWithNext) {
+    prev.supersetWithNext = false;
+    if (prev.restSec == null) prev.restSec = moved.restSec;
+  }
+  if (moved.supersetWithNext) {
+    moved.supersetWithNext = false;
+    if (moved.restSec == null) moved.restSec = w.items[i + 1]?.restSec ?? null;
+  }
+  return { ...w, items: [moved, ...items] };
 }
 
 /** Verwandte Muskeln für «Ähnlich» beim Ersetzen. */
