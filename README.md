@@ -7,3 +7,22 @@ Persönlicher Gym-Tracker als PWA: Torso/Limbs-Split, Progressive Overload mit V
 - App: https://madhanuman.github.io/liftlog/ (nach dem ersten Deploy)
 
 Daten und Bilder liegen nicht in diesem Repo.
+
+## Einrichtung
+
+1. **GitHub Pages einschalten (einmalig):** Repo `liftlog` → Settings → Pages → Source: **GitHub Actions**. Danach baut jeder Push auf `main` die App neu (Actions → «Deploy»).
+2. **Token erstellen:** github.com → Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token.
+   - Repository access: «Only select repositories» → `liftlog-data`
+   - Permissions → Repository permissions → **Contents: Read and write**
+   - Ablauf: 1 Jahr
+   - Token kopieren und in der App bei der Einrichtung einfügen. Er bleibt nur auf dem Gerät (localStorage).
+3. **iPhone:** https://madhanuman.github.io/liftlog/ in Chrome öffnen → Teilen → «Zum Home-Bildschirm».
+
+## Entwicklung
+
+```bash
+npm install
+npm run dev      # Dev-Server, mit --host fürs iPhone im gleichen WLAN
+npm test         # Vitest
+npm run build    # Produktionsbuild nach dist/
+```
