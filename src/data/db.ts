@@ -63,4 +63,7 @@ export const imagesDb = {
   async keys(): Promise<string[]> {
     return (await (await getDB()).getAllKeys('images')) as string[];
   },
+  async remove(path: string): Promise<void> {
+    await (await getDB()).delete('images', path);
+  },
 };

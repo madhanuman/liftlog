@@ -116,16 +116,27 @@ export async function putFile(token: string, repo: string, path: string, base64:
   return json.content.sha;
 }
 
-/** Dateinamen in einem Ordner (leer, wenn es ihn nicht gibt). */
-export async function listDir(token: string, repo: string, path: string): Promise<string[]> {
+export interface DirEntry {
+  name: string;
+  /** Git-Blob-SHA der Datei */
+  sha: string;
+}
+
+/** Dateien in einem Ordner mit sha (leer, wenn es ihn nicht gibt). */
+export async function listDirEntries(token: string, repo: string, path: string): Promise<DirEntry[]> {
   try {
     const res = await gh(token, `/repos/${repo}/contents/${enc(path)}`);
-    const json = (await res.json()) as { name: string; type: string }[];
-    return Array.isArray(json) ? json.filter((x) => x.type === 'file').map((x) => x.name) : [];
+    const json = (await res.json()) as { name: string; type: string; sha: string }[];
+    return Array.isArray(json) ? json.filter((x) => x.type === 'file').map((x) => ({ name: x.name, sha: x.sha })) : [];
   } catch (e) {
     if (e instanceof GitHubError && e.status === 404) return [];
     throw e;
   }
+}
+
+/** Dateinamen in einem Ordner (leer, wenn es ihn nicht gibt). */
+export async function listDir(token: string, repo: string, path: string): Promise<string[]> {
+  return (await listDirEntries(token, repo, path)).map((x) => x.name);
 }
 
 export async function getRawBlob(token: string, repo: string, path: string): Promise<Blob> {

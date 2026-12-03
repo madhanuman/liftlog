@@ -5,7 +5,7 @@ import { kv, sessionsDb } from '../data/db';
 import { seedPlanData, seedSessions } from '../data/seed';
 import { migratePlan } from '../lib/catalog';
 import { backup, type BackupStatus } from '../data/backup';
-import { prefetchImages, setImageRepo } from '../data/images';
+import { prefetchImages, refreshChangedImages, setImageRepo } from '../data/images';
 import { buildBackup, mergeBackups } from '../lib/backupFormat';
 import { localDate } from '../lib/format';
 import {
@@ -136,7 +136,8 @@ export async function init(): Promise<void> {
     backup: backup.status,
   });
   if (migrated?.changed && setupDone) await savePlan(migrated.plan);
-  if (plan) void prefetchImages(allImages(plan));
+  // erst alles Fehlende laden, dann prüfen, ob sich Bilder in liftlog-data geändert haben
+  if (plan) void prefetchImages(allImages(plan)).then(() => refreshChangedImages());
   if (navigator.storage?.persist) void navigator.storage.persist().catch(() => undefined);
 }
 

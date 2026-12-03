@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { imagesDb } from './db';
-import { getRawBlob } from './github';
+import { imagesDb, kv } from './db';
+import { getRawBlob, listDirEntries } from './github';
+import { gitBlobSha } from '../lib/gitsha';
 import { backup, getToken } from './backup';
 
 /** «05_latzug.webp» → images/app/05_latzug.webp, «custom/x.webp» → images/custom/x.webp */
@@ -49,6 +50,7 @@ export function loadImage(file: string): Promise<string | null> {
       if (!token || failed.has(path) || navigator.onLine === false) return null;
       const blob = await getRawBlob(token, repoName, path);
       await imagesDb.put(path, blob);
+      await rememberSha(path, blob);
       const u = URL.createObjectURL(blob);
       urls.set(path, u);
       return u;
@@ -88,6 +90,57 @@ export function useImage(file: string | null | undefined): string | null {
   return url;
 }
 
+/* ---------- Geänderte Bilder erkennen ---------- */
+
+const SHA_KEY = 'imageShas';
+
+async function rememberSha(path: string, blob: Blob): Promise<void> {
+  const map = (await kv.get<Record<string, string>>(SHA_KEY)) ?? {};
+  map[path] = await gitBlobSha(blob);
+  await kv.set(SHA_KEY, map);
+}
+
+let refreshed = false;
+
+/**
+ * Einmal pro Start: sha der zwischengespeicherten Bilder mit GitHub vergleichen (ein Aufruf pro Ordner)
+ * und geänderte neu laden. Bilder, die noch auf den Upload warten, bleiben unberührt.
+ */
+export async function refreshChangedImages(): Promise<void> {
+  const token = getToken();
+  if (refreshed || !token || navigator.onLine === false) return;
+  refreshed = true;
+  try {
+    const pending = new Set((await kv.get<string[]>('pendingUploads')) ?? []);
+    const map = (await kv.get<Record<string, string>>(SHA_KEY)) ?? {};
+    const changed: string[] = [];
+    for (const dir of ['images/app', 'images/custom']) {
+      for (const e of await listDirEntries(token, repoName, dir)) {
+        const path = `${dir}/${e.name}`;
+        if (pending.has(path)) continue;
+        const cached = await imagesDb.get(path);
+        if (!cached) continue;
+        const local = map[path] ?? (map[path] = await gitBlobSha(cached));
+        if (local !== e.sha) changed.push(path);
+      }
+    }
+    await kv.set(SHA_KEY, map);
+    for (const path of changed) {
+      await imagesDb.remove(path);
+      const old = urls.get(path);
+      if (old) URL.revokeObjectURL(old);
+      urls.delete(path);
+      failed.delete(path);
+    }
+    if (changed.length) {
+      listeners.forEach((fn) => fn());
+      void prefetchImages(changed.map((p) => p.replace(/^images\/app\//, '').replace(/^images\//, '')));
+    }
+  } catch {
+    refreshed = false;
+  }
+}
+
 /** Alle Bilder einmal laden, damit sie offline im Gym da sind. */
 export async function prefetchImages(files: (string | null | undefined)[]): Promise<void> {
   const list = [...new Set(files.filter((f): f is string => !!f))];
@@ -102,6 +155,7 @@ export async function prefetchImages(files: (string | null | undefined)[]): Prom
 export async function storeCustomImage(file: string, blob: Blob): Promise<void> {
   const path = imagePath(file);
   await imagesDb.put(path, blob);
+  await rememberSha(path, blob);
   const old = urls.get(path);
   if (old) URL.revokeObjectURL(old);
   urls.set(path, URL.createObjectURL(blob));

@@ -70,7 +70,7 @@ Zusätzlich: **Einrichtung beim ersten Start**: Token einfügen, Verbindung test
 ## 6. Bilder
 
 - Pro Einheit und pro Übung ein Bildfeld. Bilder liegen im privaten Repo unter `images/app/<datei>.webp` (Dateinamen im Plan, Feld `image`). Die Originale in `images/original/` werden nicht geladen.
-- Laden über die GitHub-API mit Token: `GET https://api.github.com/repos/madhanuman/liftlog-data/contents/images/app/<datei>` mit `Accept: application/vnd.github.raw`. Danach im Cache bzw. in der IndexedDB ablegen und nur einmal laden.
+- Laden über die GitHub-API mit Token: `GET https://api.github.com/repos/madhanuman/liftlog-data/contents/images/app/<datei>` mit `Accept: application/vnd.github.raw`. Danach im Cache bzw. in der IndexedDB ablegen und nur einmal laden. Einmal pro Start vergleicht die App den Git-Blob-SHA der gespeicherten Bilder mit dem Ordner-Listing (`images/app`, `images/custom`) und lädt geänderte neu (Bilder, die noch auf den Upload warten, bleiben).
 - Ohne Token oder offline ohne Cache: Verlaufs-Platzhalter `.ph` (siehe Design), kein Fehler.
 - **Eigenes Bild wählen** (Plan bearbeiten): Foto vom Gerät → im Browser auf max. 1200 px als WebP (q 0.8) → lokal speichern und nach `images/custom/<exerciseId>.webp` hochladen.
 - **Ausschnitt (Fokuspunkt):** pro Bild `focus: {x, y}` in % speichern, Anzeige mit `object-position` bzw. `background-position`. Einstellen durch Tippen auf den Fokuspunkt in einer Vorschau mit zwei Beispiel-Ausschnitten (rund und breit).
