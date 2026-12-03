@@ -3,13 +3,13 @@ import { Nav, Sheet, SheetHead, Switch, Toast, useConfirm } from '../components/
 import { Icon, type IconName } from '../components/Icon';
 import { TokenForm } from '../components/TokenForm';
 import { go } from '../state/router';
-import { backupNow, getState, loadBackupFile, resolveConflict, updateSettings, useApp } from '../state/store';
+import { backupNow, getState, loadBackupFile, updateSettings, useApp } from '../state/store';
 import { getToken, setToken } from '../data/backup';
 import { retryFailedImages } from '../data/images';
 import type { ConnectResult } from '../data/connect';
 import { buildBackup, parseBackup, toCsv } from '../lib/backupFormat';
 import { shareOrDownload } from '../lib/download';
-import { fmtDateLong, fmtRelTime, fmtRest, localDate } from '../lib/format';
+import { fmtRelTime, fmtRest, localDate } from '../lib/format';
 import { keepAwake } from '../lib/wakelock';
 import type { Settings as S } from '../types';
 import { C } from '../theme';
@@ -55,11 +55,6 @@ export function Settings() {
     sub = backup.error ?? 'Unbekannter Fehler';
     icon = 'alert';
     bad = true;
-  } else if (backup.state === 'conflict') {
-    title = 'Backup-Konflikt';
-    sub = `GitHub-Stand vom ${backup.remoteUpdatedAt ? fmtDateLong(backup.remoteUpdatedAt.slice(0, 10)) : '?'} ist neuer als dieses Gerät`;
-    icon = 'alert';
-    bad = true;
   }
 
   const onConnected = async (tok: string, repo: string, r: ConnectResult) => {
@@ -67,33 +62,13 @@ export function Settings() {
     if (repo !== settings.repo) await updateSettings({ repo });
     setTokenOpen(false);
     retryFailedImages();
-    if (r.remote && r.remote.updatedAt !== getState().updatedAt) {
-      const load = await ask({
-        title: 'Backup gefunden',
-        text: `Stand ${fmtDateLong(r.remote.updatedAt.slice(0, 10))} mit ${r.remote.sessions.length} Einheiten. Laden ersetzt die Daten auf diesem Gerät (${sessions.length} Einheiten).`,
-        ok: 'Backup laden',
-        cancel: 'Diesen Stand behalten',
-      });
-      if (load) {
-        await loadBackupFile(r.remote, true);
-        setToast('Backup geladen');
-        return;
-      }
-      await backupNow(true);
-      setToast('Backup überschrieben');
-      return;
-    }
+    // vorhandenes Backup wird zusammengeführt: keine Einheit geht verloren
     await backupNow();
-    setToast('Token gespeichert');
-  };
-
-  const conflict = async () => {
-    const load = await ask({ title: 'Welchen Stand behalten?', text: 'Auf GitHub liegt ein neuerer Stand (z.B. von einem anderen Gerät).', ok: 'GitHub-Stand laden', cancel: 'Diesen Stand hochladen' });
-    await resolveConflict(load ? 'remote' : 'local');
+    setToast(r.remote ? 'Token gespeichert, Backup abgeglichen' : 'Token gespeichert');
   };
 
   const exportCsv = () => shareOrDownload(`liftlog-${localDate()}.csv`, toCsv(plan, sessions), 'text/csv');
-  const exportJson = () => shareOrDownload(`liftlog-${localDate()}.json`, JSON.stringify(buildBackup(plan, settings, sessions, getState().updatedAt), null, 1), 'application/json');
+  const exportJson = () => shareOrDownload(`liftlog-${localDate()}.json`, JSON.stringify(buildBackup(plan, settings, sessions, getState().updatedAt, getState().deleted), null, 1), 'application/json');
 
   const importJson = async (f: File) => {
     try {
@@ -140,15 +115,9 @@ export function Settings() {
                   <button className="btn2" onClick={() => setTokenOpen(true)} style={{ background: 'rgba(255,255,255,.12)', color: C.white, padding: '0 14px' }}>
                     Ändern
                   </button>
-                  {backup.state === 'conflict' ? (
-                    <button className="btn2" onClick={() => void conflict()} style={{ background: C.lime, color: C.ink, padding: '0 14px' }}>
-                      Lösen
-                    </button>
-                  ) : (
-                    <button className="btn2" disabled={backup.state === 'saving'} onClick={() => void backupNow()} style={{ background: C.lime, color: C.ink, padding: '0 14px' }}>
-                      Sichern
-                    </button>
-                  )}
+                  <button className="btn2" disabled={backup.state === 'saving'} onClick={() => void backupNow()} style={{ background: C.lime, color: C.ink, padding: '0 14px' }}>
+                    Sichern
+                  </button>
                 </>
               ) : (
                 <button className="btn2" onClick={() => setTokenOpen(true)} style={{ background: C.lime, color: C.ink, padding: '0 14px' }}>

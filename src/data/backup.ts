@@ -7,29 +7,33 @@ export const BACKUP_PATH = 'data/liftlog.json';
 const LS_TOKEN = 'liftlog.token';
 const LS_META = 'liftlog.backup';
 
-export type BackupState = 'off' | 'ok' | 'pending' | 'saving' | 'error' | 'conflict';
+export type BackupState = 'off' | 'ok' | 'pending' | 'saving' | 'error';
 
 export interface BackupStatus {
   state: BackupState;
   pending: number;
   lastAt: number | null;
   error: string | null;
-  remoteUpdatedAt: string | null;
   tokenExpires: string | null;
 }
 
 interface Meta {
   pending: number;
   lastAt: number | null;
+  /** `updatedAt` des Stands auf GitHub, den dieses Gerät zuletzt kannte (geschrieben oder übernommen) */
   syncedUpdatedAt: string | null;
   tokenExpires: string | null;
+  /** nächstes Sichern überschreibt GitHub, statt zusammenzuführen (Import, «Neu anfangen») */
+  overwrite: boolean;
 }
+
+const EMPTY_META: Meta = { pending: 0, lastAt: null, syncedUpdatedAt: null, tokenExpires: null, overwrite: false };
 
 function readMeta(): Meta {
   try {
-    return { pending: 0, lastAt: null, syncedUpdatedAt: null, tokenExpires: null, ...JSON.parse(localStorage.getItem(LS_META) ?? '{}') };
+    return { ...EMPTY_META, ...JSON.parse(localStorage.getItem(LS_META) ?? '{}') };
   } catch {
-    return { pending: 0, lastAt: null, syncedUpdatedAt: null, tokenExpires: null };
+    return { ...EMPTY_META };
   }
 }
 
@@ -43,21 +47,35 @@ export function setToken(token: string | null, expires: string | null = null): v
   backup.patchMeta({ tokenExpires: token ? expires : null });
 }
 
-type Snapshot = () => Promise<BackupFile>;
+/** Zeitstempel jetzt, aber sicher später als die gegebenen (andere Geräte vergleichen ihn). */
+export function stampAfter(...after: (string | null | undefined)[]): string {
+  let t = Date.now();
+  for (const a of after) {
+    const p = a ? Date.parse(a) : NaN;
+    if (Number.isFinite(p) && p >= t) t = p + 1;
+  }
+  return new Date(t).toISOString();
+}
 
-class BackupManager {
+type Snapshot = () => Promise<BackupFile>;
+/** Fremden GitHub-Stand in die lokalen Daten übernehmen. `remoteBehind`: GitHub fehlt etwas von hier. */
+type Merge = (remote: BackupFile) => Promise<{ remoteBehind: boolean }>;
+
+export class BackupManager {
   private meta: Meta = readMeta();
   private timer: ReturnType<typeof setTimeout> | null = null;
   private running = false;
   private again = false;
   private snapshot: Snapshot | null = null;
+  private merge: Merge | null = null;
   private repo = () => 'madhanuman/liftlog-data';
   private listeners = new Set<() => void>();
   status: BackupStatus = this.compute('ok');
 
-  init(snapshot: Snapshot, repo: () => string): void {
+  init(snapshot: Snapshot, repo: () => string, merge: Merge): void {
     this.snapshot = snapshot;
     this.repo = repo;
+    this.merge = merge;
     this.status = this.compute(this.meta.pending ? 'pending' : 'ok');
     window.addEventListener('online', () => {
       if (this.meta.pending || this.status.state === 'error') this.schedule(1000);
@@ -70,32 +88,31 @@ class BackupManager {
     return () => this.listeners.delete(fn);
   }
 
-  private compute(state: BackupState, error: string | null = null, remoteUpdatedAt: string | null = null): BackupStatus {
+  private compute(state: BackupState, error: string | null = null): BackupStatus {
     return {
       state: getToken() ? state : 'off',
       pending: this.meta.pending,
       lastAt: this.meta.lastAt,
       error,
-      remoteUpdatedAt,
       tokenExpires: this.meta.tokenExpires,
     };
   }
 
-  private set(state: BackupState, error: string | null = null, remoteUpdatedAt: string | null = null): void {
-    this.status = this.compute(state, error, remoteUpdatedAt);
+  private set(state: BackupState, error: string | null = null): void {
+    this.status = this.compute(state, error);
     this.listeners.forEach((fn) => fn());
   }
 
   patchMeta(p: Partial<Meta>): void {
     this.meta = { ...this.meta, ...p };
     localStorage.setItem(LS_META, JSON.stringify(this.meta));
-    this.set(this.status.state === 'off' ? (this.meta.pending ? 'pending' : 'ok') : this.status.state, this.status.error, this.status.remoteUpdatedAt);
+    this.set(this.status.state === 'off' ? (this.meta.pending ? 'pending' : 'ok') : this.status.state, this.status.error);
   }
 
   /** Nach einer Änderung: zählen und mit 10 s Debounce sichern. */
   markDirty(delayMs = 10_000): void {
     this.patchMeta({ pending: this.meta.pending + 1 });
-    if (this.status.state !== 'saving' && this.status.state !== 'conflict') this.set('pending');
+    if (this.status.state !== 'saving') this.set('pending');
     this.schedule(delayMs);
   }
 
@@ -103,6 +120,11 @@ class BackupManager {
   markSynced(updatedAt: string): void {
     this.patchMeta({ pending: 0, syncedUpdatedAt: updatedAt, lastAt: Date.now() });
     this.set('ok');
+  }
+
+  /** Das nächste Sichern überschreibt den GitHub-Stand, statt ihn zu übernehmen. */
+  overwriteNext(): void {
+    this.patchMeta({ overwrite: true });
   }
 
   schedule(ms: number): void {
@@ -113,7 +135,11 @@ class BackupManager {
     }, ms);
   }
 
-  async run(force = false): Promise<void> {
+  /**
+   * Sichern: GitHub-Stand lesen, fremde Änderungen (anderes Gerät) zuerst übernehmen,
+   * dann den zusammengeführten Stand hochladen. Ist nichts neu, gibt es keinen Commit.
+   */
+  async run(): Promise<void> {
     if (this.running) {
       this.again = true;
       return;
@@ -129,30 +155,35 @@ class BackupManager {
     }
     this.running = true;
     this.set('saving');
+    const startPending = this.meta.pending;
     try {
       const repo = this.repo();
-      const snap = await this.snapshot();
       const remote = await getTextFile(token, repo, BACKUP_PATH);
-      let sha: string | null = null;
+      let remoteFile: BackupFile | null = null;
       if (remote) {
-        sha = remote.sha;
-        let remoteUpdatedAt: string | null = null;
         try {
-          remoteUpdatedAt = parseBackup(remote.text).updatedAt;
+          remoteFile = parseBackup(remote.text);
         } catch {
-          remoteUpdatedAt = null;
-        }
-        const foreign = remoteUpdatedAt && remoteUpdatedAt !== this.meta.syncedUpdatedAt;
-        if (!force && foreign && remoteUpdatedAt! > snap.updatedAt) {
-          this.set('conflict', 'Backup auf GitHub ist neuer als dieses Gerät', remoteUpdatedAt);
-          return;
+          remoteFile = null; // unlesbar: wird überschrieben, die Git-Historie behält die alte Version
         }
       }
+      const overwrite = this.meta.overwrite;
+      let needUpload = startPending > 0 || !remoteFile || overwrite;
+      if (!overwrite && remoteFile && remoteFile.updatedAt !== this.meta.syncedUpdatedAt && this.merge) {
+        const r = await this.merge(remoteFile);
+        needUpload = needUpload || r.remoteBehind;
+      }
+      if (!needUpload) {
+        this.done(startPending, remoteFile!.updatedAt);
+        return;
+      }
       await this.uploadPendingImages(token, repo);
-      await putFile(token, repo, BACKUP_PATH, utf8ToBase64(JSON.stringify(snap, null, 1)), `Backup ${snap.updatedAt.slice(0, 16).replace('T', ' ')}`, sha);
-      this.meta = { ...this.meta, pending: 0, lastAt: Date.now(), syncedUpdatedAt: snap.updatedAt };
-      localStorage.setItem(LS_META, JSON.stringify(this.meta));
-      this.set('ok');
+      const snap = await this.snapshot();
+      // immer neuer als der Stand auf GitHub, damit andere Geräte die Änderung erkennen
+      const file: BackupFile = { ...snap, updatedAt: stampAfter(snap.updatedAt, remoteFile?.updatedAt) };
+      const label = new Date().toISOString().slice(0, 16).replace('T', ' ');
+      await putFile(token, repo, BACKUP_PATH, utf8ToBase64(JSON.stringify(file, null, 1)), `Backup ${label}`, remote?.sha ?? null);
+      this.done(startPending, file.updatedAt);
     } catch (e) {
       const msg = e instanceof GitHubError ? e.message : e instanceof Error ? e.message : 'Unbekannter Fehler';
       if (e instanceof GitHubError && e.status === 0) this.set('pending');
@@ -164,6 +195,13 @@ class BackupManager {
         this.schedule(2000);
       }
     }
+  }
+
+  /** Erfolgreich abgeglichen. Änderungen während des Sicherns bleiben offen und werden gleich nachgeholt. */
+  private done(startPending: number, syncedUpdatedAt: string): void {
+    this.patchMeta({ pending: Math.max(0, this.meta.pending - startPending), lastAt: Date.now(), syncedUpdatedAt, overwrite: false });
+    this.set(this.meta.pending ? 'pending' : 'ok');
+    if (this.meta.pending) this.again = true;
   }
 
   async queueUpload(path: string): Promise<void> {

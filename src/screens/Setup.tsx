@@ -19,7 +19,7 @@ export function Setup() {
       if (!ok) return;
     }
     setBusy(true);
-    await setupFresh();
+    await setupFresh(overwrite);
   };
 
   return (

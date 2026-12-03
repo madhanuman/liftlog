@@ -68,8 +68,6 @@ export function backupLabel(b: BackupStatus): { text: string; color: string; ico
       return { text: 'Sichere …', color: C.text2, icon: 'cloud' };
     case 'pending':
       return { text: b.pending === 1 ? 'Nicht gesichert (1 Änderung)' : `Nicht gesichert (${b.pending} Änderungen)`, color: C.text2, icon: 'cloud' };
-    case 'conflict':
-      return { text: 'Backup-Konflikt', color: C.down, icon: 'alert' };
     case 'error':
       return { text: 'Backup-Fehler', color: C.down, icon: 'alert' };
     default:

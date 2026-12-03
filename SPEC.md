@@ -80,8 +80,10 @@ Zusätzlich: **Einrichtung beim ersten Start**: Token einfügen, Verbindung test
 - Token: Fine-grained PAT, nur für `liftlog-data`, Berechtigung **Contents: Read and write**. Gespeichert nur lokal (localStorage), nie im Code.
 - Datei `data/liftlog.json` im privaten Repo = kompletter Stand (Plan, Einstellungen ohne Token, alle Einheiten). Schreiben per `PUT /contents/...` mit `sha`. Die Git-Historie dient als Versionierung.
 - Auslöser: Einheit beendet, Plan geändert, «Sichern». Debounce 10 s. Offline → in die Warteschlange, beim nächsten Online-Ereignis nachholen.
-- Statusanzeige: «Gesichert» / «Nicht gesichert (x Änderungen)» / Fehler mit Grund (Token abgelaufen usw.).
-- Neues Gerät: nach der Token-Eingabe `data/liftlog.json` laden. Bei Konflikt gewinnt der neuere `updatedAt`, vorher nachfragen.
+- Statusanzeige: «Gesichert» / «Nicht gesichert (x Änderungen)» / Fehler mit Grund (Token abgelaufen usw.). Es gibt keinen Konflikt-Zustand mehr.
+- Neues Gerät: nach der Token-Eingabe `data/liftlog.json` laden.
+- **Zusammenführen statt überschreiben:** Hat ein anderes Gerät inzwischen gesichert (`updatedAt` ≠ zuletzt bekannter Stand), wird der GitHub-Stand vor dem Hochladen übernommen: Einheiten nach ID vereinigt (bei gleicher ID gewinnt das neuere `updatedAt`), gelöschte Einheiten stehen in `deleted` (ID → Zeitpunkt) und kommen nicht zurück, beim Plan gewinnt das neuere `updatedAt`, Einstellungen bleiben vom Gerät. Nur Import und «Neu anfangen» überschreiben bewusst.
+- Kein Commit, wenn nichts neu ist. Gerätebezogene Schalter (Ton, Pausentimer automatisch, Bildschirm anlassen) lösen kein eigenes Backup aus, sie kommen beim nächsten mit.
 - Export: CSV (Datum, Einheit, Übung, Satz, kg, Wdh.) und JSON (gleiches Format wie das Backup).
 
 ## 8. Design

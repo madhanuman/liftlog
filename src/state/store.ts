@@ -6,7 +6,7 @@ import { seedPlanData, seedSessions } from '../data/seed';
 import { migratePlan } from '../lib/catalog';
 import { backup, type BackupStatus } from '../data/backup';
 import { prefetchImages, setImageRepo } from '../data/images';
-import { buildBackup } from '../lib/backupFormat';
+import { buildBackup, mergeBackups } from '../lib/backupFormat';
 import { localDate } from '../lib/format';
 import {
   adjustRest, applyChanges, completeSet, detectChanges, editLoggedSet, moveToEnd, reorder, replaceItem,
@@ -33,6 +33,8 @@ export interface State {
   finish: FinishState | null;
   backup: BackupStatus;
   updatedAt: string;
+  /** gelöschte Einheiten (ID → Zeitpunkt) fürs Zusammenführen */
+  deleted: Record<string, string>;
 }
 
 let state: State = {
@@ -45,6 +47,7 @@ let state: State = {
   finish: null,
   backup: backup.status,
   updatedAt: new Date(0).toISOString(),
+  deleted: {},
 };
 
 const listeners = new Set<() => void>();
@@ -71,7 +74,24 @@ export function useApp(): State {
 backup.subscribe(() => setState({ backup: backup.status }));
 
 async function snapshot(): Promise<BackupFile> {
-  return buildBackup(state.plan, state.settings, state.sessions, state.updatedAt);
+  return buildBackup(state.plan, state.settings, state.sessions, state.updatedAt, state.deleted);
+}
+
+/** GitHub-Stand eines anderen Geräts übernehmen (Einheiten vereinigen, neuerer Plan gewinnt). */
+async function mergeRemote(remote: BackupFile): Promise<{ remoteBehind: boolean }> {
+  const { file, localChanged, remoteBehind } = mergeBackups(await snapshot(), remote);
+  if (localChanged) {
+    const { plan } = migratePlan(file.plan);
+    const deleted = file.deleted ?? {};
+    await kv.set('plan', plan);
+    await sessionsDb.replaceAll(file.sessions);
+    await kv.set('deleted', deleted);
+    await kv.set('updatedAt', file.updatedAt);
+    const planChanged = plan !== state.plan;
+    setState({ plan, sessions: file.sessions, deleted, updatedAt: file.updatedAt });
+    if (planChanged) void prefetchImages(allImages(plan));
+  }
+  return { remoteBehind };
 }
 
 async function touch(backupDelay = 10_000): Promise<void> {
@@ -86,7 +106,7 @@ export function allImages(plan: Plan): (string | null)[] {
 }
 
 export async function init(): Promise<void> {
-  const [storedPlan, settings, sessions, active, finish, setupDone, updatedAt] = await Promise.all([
+  const [storedPlan, settings, sessions, active, finish, setupDone, updatedAt, deleted] = await Promise.all([
     kv.get<Plan>('plan'),
     kv.get<Settings>('settings'),
     sessionsDb.all(),
@@ -94,12 +114,13 @@ export async function init(): Promise<void> {
     kv.get<FinishState>('finish'),
     kv.get<boolean>('setupDone'),
     kv.get<string>('updatedAt'),
+    kv.get<Record<string, string>>('deleted'),
   ]);
   const migrated = storedPlan ? migratePlan(storedPlan) : null;
   const plan = migrated?.plan ?? null;
   const s = { ...DEFAULT_SETTINGS, ...(settings ?? {}) };
   setImageRepo(s.repo);
-  backup.init(snapshot, () => state.settings.repo);
+  backup.init(snapshot, () => state.settings.repo, mergeRemote);
   setState({
     ready: true,
     setupDone: !!setupDone && !!plan,
@@ -109,6 +130,7 @@ export async function init(): Promise<void> {
     active: active ?? null,
     finish: finish ?? null,
     updatedAt: updatedAt ?? state.updatedAt,
+    deleted: deleted ?? {},
     backup: backup.status,
   });
   if (migrated?.changed && setupDone) await savePlan(migrated.plan);
@@ -118,14 +140,17 @@ export async function init(): Promise<void> {
 
 /* ---------- Einrichtung, Import ---------- */
 
-export async function setupFresh(): Promise<void> {
+/** Mit Seed starten. `overwrite`: vorhandenes Backup auf GitHub ersetzen statt zusammenführen. */
+export async function setupFresh(overwrite = false): Promise<void> {
   const plan = seedPlanData();
   const sessions = seedSessions(plan);
   await kv.set('plan', plan);
   await sessionsDb.replaceAll(sessions);
   await kv.set('settings', state.settings);
+  await kv.set('deleted', {});
   await kv.set('setupDone', true);
-  setState({ plan, sessions, setupDone: true });
+  if (overwrite) backup.overwriteNext();
+  setState({ plan, sessions, deleted: {}, setupDone: true });
   await touch(2000);
   void prefetchImages(allImages(plan));
 }
@@ -136,11 +161,13 @@ export async function loadBackupFile(file: BackupFile, fromRemote: boolean): Pro
   await kv.set('plan', file.plan);
   await kv.set('settings', settings);
   await sessionsDb.replaceAll(file.sessions);
+  await kv.set('deleted', file.deleted ?? {});
   await kv.set('setupDone', true);
   await kv.set('updatedAt', file.updatedAt);
   setImageRepo(settings.repo);
-  setState({ plan: file.plan, settings, sessions: file.sessions, setupDone: true, updatedAt: file.updatedAt });
+  setState({ plan: file.plan, settings, sessions: file.sessions, deleted: file.deleted ?? {}, setupDone: true, updatedAt: file.updatedAt });
   if (fromRemote) backup.markSynced(file.updatedAt);
+  else backup.overwriteNext(); // Import ersetzt bewusst auch das Backup
   if (migrated.changed) await savePlan(migrated.plan);
   else if (!fromRemote) await touch(2000);
   void prefetchImages(allImages(migrated.plan));
@@ -163,11 +190,15 @@ export async function saveWorkout(w: Workout): Promise<void> {
   });
 }
 
+/** Gerätebezogene Schalter: werden gespeichert und beim nächsten Backup mitgenommen, lösen aber keinen eigenen Commit aus. */
+const QUIET_SETTINGS: (keyof Settings)[] = ['sound', 'autoRest', 'keepAwake', 'soundInSilent'];
+
 export async function updateSettings(patch: Partial<Settings>): Promise<void> {
   const settings = { ...state.settings, ...patch };
   setState({ settings });
   await kv.set('settings', settings);
   if (patch.repo) setImageRepo(patch.repo);
+  if ((Object.keys(patch) as (keyof Settings)[]).every((k) => QUIET_SETTINGS.includes(k))) return;
   await touch();
 }
 
@@ -314,22 +345,13 @@ export async function saveSession(s: Session): Promise<void> {
 }
 
 export async function deleteSession(id: string): Promise<void> {
-  setState({ sessions: state.sessions.filter((x) => x.id !== id) });
+  const deleted = { ...state.deleted, [id]: new Date().toISOString() };
+  setState({ sessions: state.sessions.filter((x) => x.id !== id), deleted });
   await sessionsDb.remove(id);
+  await kv.set('deleted', deleted);
   await touch();
 }
 
-export function backupNow(force = false): Promise<void> {
-  return backup.run(force);
-}
-
-/** Backup-Konflikt lösen: GitHub-Stand laden oder diesen Stand hochladen. */
-export async function resolveConflict(choice: 'remote' | 'local'): Promise<void> {
-  if (choice === 'local') return backup.run(true);
-  const { connect } = await import('../data/connect');
-  const { getToken } = await import('../data/backup');
-  const token = getToken();
-  if (!token) return;
-  const r = await connect(token, state.settings.repo);
-  if (r.remote) await loadBackupFile(r.remote, true);
+export function backupNow(): Promise<void> {
+  return backup.run();
 }

@@ -82,6 +82,8 @@ export interface Settings {
   autoRest: boolean;
   sound: boolean;
   keepAwake: boolean;
+  /** Pausen-Ton auch bei Lautlos-Schalter (iOS Audio Session «playback», kann Musik unterbrechen) */
+  soundInSilent: boolean;
   defaultRestSec: number;
   defaultStepKg: number;
   repo: string;
@@ -94,6 +96,7 @@ export const DEFAULT_SETTINGS: Settings = {
   autoRest: true,
   sound: true,
   keepAwake: true,
+  soundInSilent: false,
   defaultRestSec: 120,
   defaultStepKg: 2.5,
   repo: 'madhanuman/liftlog-data',
@@ -107,4 +110,6 @@ export interface BackupFile {
   plan: Plan;
   settings: Omit<Settings, never>;
   sessions: Session[];
+  /** Gelöschte Einheiten (ID → Zeitpunkt), damit sie beim Zusammenführen nicht zurückkommen */
+  deleted?: Record<string, string>;
 }
