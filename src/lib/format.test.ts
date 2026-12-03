@@ -35,4 +35,11 @@ describe('Format', () => {
     expect(t.chip).toEqual({ label: '↑ +1 Wdh.', tone: 'up' });
     expect(t.text).not.toMatch(/ß/);
   });
+  it('Neue Übung ohne Werte', () => {
+    const item: PlanItem = { exerciseId: 'x', sets: 3, repMin: 6, repMax: 8, startKg: null, restSec: null, supersetWithNext: false, optional: false };
+    expect(recommendationText(recommend(item, { stepKg: 2.5, bodyweight: false }, null), item, { stepKg: 2.5, bodyweight: false }).text).toBe('Noch keine Werte. Startgewicht wählen, Ziel 3 × 6.');
+    expect(recommendationText(recommend(item, { stepKg: 2.5, bodyweight: true }, null), item, { stepKg: 2.5, bodyweight: true }).text).toBe('Noch keine Werte. Start mit Körpergewicht, Ziel 3 × 6.');
+    const withKg = { ...item, startKg: 20 };
+    expect(recommendationText(recommend(withKg, { stepKg: 2.5, bodyweight: false }, null), withKg, { stepKg: 2.5, bodyweight: false }).text).toBe('Noch keine Werte. Start mit 20 kg, Ziel 3 × 6.');
+  });
 });

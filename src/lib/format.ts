@@ -135,7 +135,7 @@ export function recommendationText(rec: Recommendation, item: PlanItem, ex: Pick
   if (rec.trend === 'new' || !rec.last) {
     return {
       chip: { label: 'Neu', tone: 'hold' },
-      text: `Noch keine Werte. Start mit ${unit(rec.kg)}, Ziel ${item.sets} × ${item.repMin}.`,
+      text: `Noch keine Werte. ${rec.kg ? `Start mit ${fmtKg(rec.kg)} kg` : ex.bodyweight ? 'Start mit Körpergewicht' : 'Startgewicht wählen'}, Ziel ${item.sets} × ${item.repMin}.`,
     };
   }
   const last = `Letztes Mal ${joinReps(rec.last.sets.map((s) => s.reps))}`;

@@ -41,7 +41,7 @@ export function Finish() {
         const ex = exById(plan, e.exerciseId);
         const item = { exerciseId: e.exerciseId, sets: e.plannedSets ?? e.sets.length, repMin: e.repMin ?? 8, repMax: e.repMax ?? 12, startKg: null, restSec: null, supersetWithNext: false, optional: false };
         const r = recommend(item, ex, { date: session.date, sessionId: session.id, sets: e.sets });
-        return { id: e.exerciseId, name: baseName(ex), trend: r.trend, kg: r.kg };
+        return { id: e.exerciseId, name: baseName(ex), trend: r.trend, kg: r.kg, bw: ex.bodyweight };
       });
     const rank = { up: 0, down: 1, hold: 2, new: 3 } as const;
     return list.sort((a, b) => rank[a.trend] - rank[b.trend]);
@@ -97,7 +97,7 @@ export function Finish() {
                 <div key={x.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                   <span style={{ fontSize: 14, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.name}</span>
                   <span className="chip" style={{ ...tone[x.trend], padding: '4px 10px' }}>
-                    {arrow[x.trend]} {x.kg ? `${fmtKg(x.kg)} kg` : 'ohne Zusatz'}
+                    {arrow[x.trend]} {x.kg ? `${fmtKg(x.kg)} kg` : x.bw ? 'ohne Zusatz' : 'Gewicht wählen'}
                   </span>
                 </div>
               ))}

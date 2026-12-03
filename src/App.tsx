@@ -9,8 +9,10 @@ import { Finish } from './screens/Finish';
 import { Setup } from './screens/Setup';
 import { History } from './screens/History';
 import { SessionDetail } from './screens/SessionDetail';
+import { Settings } from './screens/Settings';
 import { Replace } from './screens/Replace';
 import { Order } from './screens/Order';
+import { ExerciseEdit, PlanList, WorkoutEdit } from './screens/PlanEditor';
 
 /** Läuft global: Ton 10 s vor Ende und am Ende der Pause, Rücksprung ins Training. */
 function RestWatcher() {
@@ -69,6 +71,14 @@ export function App() {
       break;
     case 'verlauf':
       screen = route[1] ? <SessionDetail key={route[1]} id={route[1]} /> : <History />;
+      break;
+    case 'einstellungen':
+      screen = <Settings />;
+      break;
+    case 'plan':
+      if (route[1] === 'einheit' && route[2]) screen = <WorkoutEdit key={route[2]} id={route[2]} />;
+      else if (route[1] === 'uebung' && route[2]) screen = <ExerciseEdit key={route[2]} id={route[2]} />;
+      else screen = <PlanList />;
       break;
     default:
       screen = <Home />;

@@ -316,3 +316,14 @@ export async function deleteSession(id: string): Promise<void> {
 export function backupNow(force = false): Promise<void> {
   return backup.run(force);
 }
+
+/** Backup-Konflikt lösen: GitHub-Stand laden oder diesen Stand hochladen. */
+export async function resolveConflict(choice: 'remote' | 'local'): Promise<void> {
+  if (choice === 'local') return backup.run(true);
+  const { connect } = await import('../data/connect');
+  const { getToken } = await import('../data/backup');
+  const token = getToken();
+  if (!token) return;
+  const r = await connect(token, state.settings.repo);
+  if (r.remote) await loadBackupFile(r.remote, true);
+}
