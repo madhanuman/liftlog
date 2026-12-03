@@ -1,5 +1,23 @@
 let ctx: AudioContext | null = null;
 
+type AudioSessionNavigator = Navigator & { audioSession?: { type: string } };
+
+/** iOS 16.4+: Audio Session API. Ohne sie stummt der Lautlos-Schalter den Ton (Web Audio). */
+export function audioSessionSupported(): boolean {
+  return typeof navigator !== 'undefined' && 'audioSession' in navigator;
+}
+
+/** «playback» spielt trotz Lautlos-Schalter, kann aber laufende Musik unterbrechen. */
+export function setSoundInSilent(on: boolean): void {
+  const s = (navigator as AudioSessionNavigator).audioSession;
+  if (!s) return;
+  try {
+    s.type = on ? 'playback' : 'auto';
+  } catch {
+    /* nicht unterstützt */
+  }
+}
+
 type WebkitWindow = Window & { webkitAudioContext?: typeof AudioContext };
 
 /** Muss in einer Nutzeraktion aufgerufen werden (iOS). */

@@ -14,6 +14,7 @@ import {
 } from '../lib/active';
 import { lastCycleSession } from '../lib/sessions';
 import { keepAwake } from '../lib/wakelock';
+import { setSoundInSilent } from '../lib/sound';
 
 export interface FinishState {
   sessionId: string;
@@ -120,6 +121,7 @@ export async function init(): Promise<void> {
   const plan = migrated?.plan ?? null;
   const s = { ...DEFAULT_SETTINGS, ...(settings ?? {}) };
   setImageRepo(s.repo);
+  setSoundInSilent(s.soundInSilent);
   backup.init(snapshot, () => state.settings.repo, mergeRemote);
   setState({
     ready: true,
@@ -198,6 +200,7 @@ export async function updateSettings(patch: Partial<Settings>): Promise<void> {
   setState({ settings });
   await kv.set('settings', settings);
   if (patch.repo) setImageRepo(patch.repo);
+  if (patch.soundInSilent != null) setSoundInSilent(patch.soundInSilent);
   if ((Object.keys(patch) as (keyof Settings)[]).every((k) => QUIET_SETTINGS.includes(k))) return;
   await touch();
 }

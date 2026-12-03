@@ -11,6 +11,7 @@ import { buildBackup, parseBackup, toCsv } from '../lib/backupFormat';
 import { shareOrDownload } from '../lib/download';
 import { fmtRelTime, fmtRest, localDate } from '../lib/format';
 import { keepAwake } from '../lib/wakelock';
+import { audioSessionSupported } from '../lib/sound';
 import type { Settings as S } from '../types';
 import { C } from '../theme';
 
@@ -32,6 +33,7 @@ export function Settings() {
     { key: 'autoRest', name: 'Pausentimer automatisch', hint: 'startet nach jedem Satz' },
     { key: 'sound', name: 'Ton & Vibration', hint: '10 s vor Ende' },
     { key: 'keepAwake', name: 'Bildschirm anlassen', hint: 'während des Trainings' },
+    ...(audioSessionSupported() ? [{ key: 'soundInSilent' as const, name: 'Ton bei Lautlos', hint: 'trotz Lautlos-Schalter · kann Musik unterbrechen' }] : []),
   ];
 
   let title = 'Auto-Backup aktiv';
@@ -180,6 +182,9 @@ export function Settings() {
               </div>
             </div>
           </div>
+          <p style={{ margin: '8px 4px 0', fontSize: 12, fontWeight: 500, color: C.text3, lineHeight: 1.4 }}>
+            Wechselst du in der Pause in eine andere App, hält iOS LiftLog an und der Ton kommt nicht. Der Pausentimer zeigt darum «weiter um …», ein Blick auf die Uhr reicht.
+          </p>
         </div>
 
         <div style={{ marginTop: 18 }}>

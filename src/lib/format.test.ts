@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fmtClock, fmtDateLong, fmtDateRel, fmtKg, fmtTimer, parseKg, recommendationText, shortName, splitName } from './format';
+import { fmtClock, fmtDateLong, fmtDateRel, fmtKg, fmtTime, fmtTimer, parseKg, recommendationText, shortName, splitName } from './format';
 import { recommend } from './progression';
 import type { PlanItem } from '../types';
 
@@ -21,6 +21,11 @@ describe('Format', () => {
     expect(fmtClock(3600 + 4 * 60 + 12)).toBe('1:04:12');
     expect(fmtTimer(107)).toBe('01:47');
     expect(fmtTimer(106.2)).toBe('01:47');
+  });
+  it('Uhrzeit für «weiter um», aufgerundet', () => {
+    expect(fmtTime(new Date(2026, 11, 3, 16, 42, 0).getTime())).toBe('16:42');
+    expect(fmtTime(new Date(2026, 11, 3, 16, 42, 10).getTime())).toBe('16:43');
+    expect(fmtTime(new Date(2026, 11, 3, 9, 5, 0).getTime())).toBe('09:05');
   });
   it('Namen', () => {
     expect(splitName('Latzug (neutraler Griff)')).toEqual({ base: 'Latzug', detail: 'neutraler Griff' });

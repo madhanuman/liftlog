@@ -67,6 +67,12 @@ export function fmtClock(sec: number): string {
   return h ? `${h}:${String(m).padStart(2, '0')}:${r}` : `${String(m).padStart(2, '0')}:${r}`;
 }
 
+/** Uhrzeit, auf die nächste Minute aufgerundet (Pause ist dann sicher vorbei): 16:43 */
+export function fmtTime(ts: number): string {
+  const d = new Date(Math.ceil(ts / 60_000) * 60_000);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
 /** Timer: 01:47 */
 export function fmtTimer(sec: number): string {
   const s = Math.max(0, Math.ceil(sec));

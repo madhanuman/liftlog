@@ -6,7 +6,7 @@ import { go } from '../state/router';
 import { restAdjust, restEnd, restToggle, updateSettings, useApp } from '../state/store';
 import { currentIndex, currentItem, restLeftMs } from '../lib/active';
 import { exById } from '../lib/planUtil';
-import { fmtClock, fmtKg, fmtRest, fmtTimer, shortName } from '../lib/format';
+import { fmtClock, fmtKg, fmtRest, fmtTime, fmtTimer, shortName } from '../lib/format';
 import { unlockAudio } from '../lib/sound';
 import { C } from '../theme';
 
@@ -88,15 +88,14 @@ export function Pause() {
         <span style={{ fontSize: 20, fontWeight: 700, letterSpacing: -0.4 }}>
           {target ? (kg ? `${fmtKg(kg)} kg × ${target.reps}` : `${target.reps} Wdh.`) : ''}
         </span>
-        <span className="dot" style={{ fontSize: 104, marginTop: 10, letterSpacing: 0 }} role="timer" aria-label={`Noch ${Math.floor(left / 60)} Minuten ${Math.ceil(left % 60)} Sekunden`}>
+        <span className="dot" style={{ fontSize: 104, marginTop: 2, letterSpacing: 0 }} role="timer" aria-label={`Noch ${Math.floor(left / 60)} Minuten ${Math.ceil(left % 60)} Sekunden`}>
           {fmtTimer(left)}
         </span>
-        <div style={{ width: 220, height: 6, borderRadius: 99, background: 'rgba(14,26,20,.1)', marginTop: 16, overflow: 'hidden' }}>
+        <div style={{ width: 220, height: 6, borderRadius: 99, background: 'rgba(14,26,20,.1)', marginTop: 10, overflow: 'hidden' }}>
           <div style={{ width: `${progress}%`, height: '100%', borderRadius: 99, background: C.ink, transition: 'width .25s linear' }} />
         </div>
-        <span style={{ fontSize: 12, fontWeight: 500, color: C.text3 }}>
-          {paused ? 'angehalten · ' : ''}von {fmtRest(active.rest.durationSec)}
-        </span>
+        <span style={{ fontSize: 15, fontWeight: 700, marginTop: 2 }}>{paused ? 'angehalten' : `weiter um ${fmtTime(active.rest.endsAt)}`}</span>
+        <span style={{ fontSize: 12, fontWeight: 500, color: C.text3 }}>von {fmtRest(active.rest.durationSec)}</span>
       </div>
 
       <div style={{ position: 'absolute', left: 20, right: 20, bottom: 'var(--bottom)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
