@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { evaluate, lastPerformance, recommend, summarize, workingKg } from './progression';
+import { assess, evaluate, lastPerformance, recentPerformances, recommend, recommendFor, stallCount, summarize, workingKg } from './progression';
 import type { PlanItem, Session } from '../types';
 
 const item = (p: Partial<PlanItem> = {}): PlanItem => ({
@@ -8,13 +8,34 @@ const item = (p: Partial<PlanItem> = {}): PlanItem => ({
 const ex = { stepKg: 1.5, bodyweight: false };
 const sets = (kg: number | null, ...reps: number[]) => reps.map((r) => ({ kg, reps: r }));
 
-describe('evaluate (Formel aus dem Sheet)', () => {
-  it('reduzieren, wenn ein Satz unter repMin liegt', () => {
-    expect(evaluate(sets(60, 8, 6, 5), item({ repMin: 6, repMax: 8 }))).toBe('down');
+describe('evaluate (Double Progression)', () => {
+  it('reduzieren, wenn Satz 1 unter repMin liegt', () => {
+    expect(assess(sets(65, 5, 5, 4), item())).toEqual({ trend: 'down', reason: 'first-set' });
+  });
+  it('ein schwacher späterer Satz ist noch kein Grund zu reduzieren', () => {
+    expect(assess(sets(60, 8, 6, 5), item({ repMin: 6, repMax: 8 }))).toEqual({ trend: 'hold', reason: 'fatigue' });
+    expect(evaluate(sets(28.5, 10, 10, 7), item())).toBe('hold');
+  });
+  it('zweimal in Folge beim gleichen Gewicht unter repMin: reduzieren', () => {
+    const prev = { sets: sets(28.5, 10, 9, 7), range: item() };
+    expect(assess(sets(28.5, 10, 8, 7), item(), prev)).toEqual({ trend: 'down', reason: 'twice' });
+  });
+  it('anderes Gewicht davor zählt nicht als «zweimal»', () => {
+    const prev = { sets: sets(27, 10, 9, 7), range: item() };
+    expect(evaluate(sets(28.5, 10, 8, 7), item(), prev)).toBe('hold');
   });
   it('steigern, wenn alle Sätze repMax erreichen', () => {
     expect(evaluate(sets(28.5, 10, 10, 10), item())).toBe('up');
     expect(evaluate(sets(28.5, 11, 10, 12), item())).toBe('up');
+  });
+  it('steigern mit 1 Wdh. Spielraum ab 2 Sätzen', () => {
+    expect(evaluate(sets(60, 8, 8, 7), item({ repMin: 6, repMax: 8 }))).toBe('up');
+    expect(evaluate(sets(60, 8, 7, 7), item({ repMin: 6, repMax: 8 }))).toBe('hold');
+    expect(evaluate(sets(60, 12, 7, 7), item({ repMin: 6, repMax: 8 }))).toBe('hold'); // Überschuss gleicht nichts aus
+  });
+  it('kein Spielraum bei nur einem Satz', () => {
+    expect(evaluate(sets(60, 9), item({ sets: 1 }))).toBe('hold');
+    expect(evaluate(sets(60, 10), item({ sets: 1 }))).toBe('up');
   });
   it('halten sonst', () => {
     expect(evaluate(sets(28.5, 10, 9, 8), item())).toBe('hold');
@@ -30,6 +51,39 @@ describe('evaluate (Formel aus dem Sheet)', () => {
   });
   it('repMin genau erreicht ist halten', () => {
     expect(evaluate(sets(60, 6, 6, 6), item({ repMin: 6, repMax: 8 }))).toBe('hold');
+  });
+});
+
+describe('Bewertung mit den Planwerten der letzten Einheit', () => {
+  const perf = (reps: number[], p: { plannedSets: number; repMin: number; repMax: number }) => ({ date: 'd', sessionId: 's', sets: sets(35, ...reps), ...p });
+  it('2 × 12 in Limbs A (2 Sätze) zählt in Limbs B (3 Sätze) als Ziel erreicht', () => {
+    const r = recommend(item({ sets: 3, repMin: 10, repMax: 12 }), { stepKg: 2.5, bodyweight: false }, perf([12, 12], { plannedSets: 2, repMin: 10, repMax: 12 }));
+    expect(r.trend).toBe('up');
+    expect(r.kg).toBe(37.5);
+    expect(r.targets).toEqual([10, 10, 10]);
+  });
+  it('ohne gespeicherte Planwerte gilt der aktuelle Plan', () => {
+    const r = recommend(item({ sets: 3, repMin: 10, repMax: 12 }), { stepKg: 2.5, bodyweight: false }, { date: 'd', sessionId: 's', sets: sets(35, 12, 12) });
+    expect(r.trend).toBe('hold');
+  });
+});
+
+describe('Stillstand', () => {
+  const p = (kg: number, ...reps: number[]) => ({ date: 'd', sessionId: String(Math.random()), sets: sets(kg, ...reps) });
+  it('3 Einheiten gleiches Gewicht ohne Plus', () => {
+    expect(stallCount([p(60, 8, 7, 6), p(60, 8, 6, 6), p(60, 8, 7, 6)], 3)).toBe(3);
+  });
+  it('Plus bei den Wdh. ist kein Stillstand', () => {
+    expect(stallCount([p(60, 8, 7, 7), p(60, 8, 7, 6), p(60, 8, 7, 6)], 3)).toBe(0);
+  });
+  it('anderes Gewicht oder zu wenig Einheiten: kein Stillstand', () => {
+    expect(stallCount([p(60, 8, 7, 6), p(57.5, 8, 7, 6), p(60, 8, 7, 6)], 3)).toBe(0);
+    expect(stallCount([p(60, 8, 7, 6), p(60, 8, 7, 6)], 3)).toBe(0);
+  });
+  it('recommend meldet den Stillstand beim Halten', () => {
+    const r = recommend(item({ repMin: 6, repMax: 8 }), { stepKg: 2.5, bodyweight: false }, [p(60, 8, 7, 6), p(60, 8, 7, 6), p(60, 8, 7, 6)]);
+    expect(r.trend).toBe('hold');
+    expect(r.stalled).toBe(3);
   });
 });
 
@@ -120,5 +174,24 @@ describe('lastPerformance', () => {
 describe('summarize', () => {
   it('zählt die Trends', () => {
     expect(summarize(['up', 'up', 'down', 'hold', 'hold', 'hold', 'new'])).toEqual({ up: 2, down: 1, hold: 3, fresh: 1 });
+  });
+});
+
+describe('recentPerformances / recommendFor', () => {
+  const s = (id: string, date: string, reps: number[], kg = 28.5): Session => ({
+    id, date, workoutId: 'w', entries: [{ exerciseId: 'latzug', sets: sets(kg, ...reps), plannedSets: 3, repMin: 8, repMax: 10 }],
+  });
+  it('liefert die letzten Einheiten mit Planwerten, neueste zuerst', () => {
+    const list = [s('a', '2026-11-01', [10, 9, 7]), s('b', '2026-11-05', [10, 8, 7]), s('c', '2026-11-09', [9, 9, 9], 30)];
+    const r = recentPerformances(list, 'latzug', 2);
+    expect(r.map((x) => x.sessionId)).toEqual(['c', 'b']);
+    expect(r[0].repMax).toBe(10);
+  });
+  it('zweimal in Folge unter repMin über den Verlauf', () => {
+    const list = [s('a', '2026-11-01', [10, 9, 7]), s('b', '2026-11-05', [10, 8, 7])];
+    const r = recommendFor(item(), { id: 'latzug', ...ex }, list);
+    expect(r.trend).toBe('down');
+    expect(r.reason).toBe('twice');
+    expect(r.kg).toBe(27);
   });
 });

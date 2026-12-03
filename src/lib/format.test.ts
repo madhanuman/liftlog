@@ -31,9 +31,20 @@ describe('Format', () => {
     const item: PlanItem = { exerciseId: 'l', sets: 3, repMin: 8, repMax: 10, startKg: 28.5, restSec: 150, supersetWithNext: false, optional: false };
     const ex = { stepKg: 1.5, bodyweight: false };
     const t = recommendationText(recommend(item, ex, { date: 'd', sessionId: 's', sets: [10, 9, 8].map((reps) => ({ kg: 28.5, reps })) }), item, ex);
-    expect(t.text).toBe('Letztes Mal 10 · 9 · 8. Schaffst du 3 × 10, gehst du nächstes Mal auf 30 kg.');
+    expect(t.text).toBe('Letztes Mal 10 · 9 · 8. Schaffst du 3 × 10 (1 Wdh. darf fehlen), gehst du nächstes Mal auf 30 kg.');
     expect(t.chip).toEqual({ label: '↑ +1 Wdh.', tone: 'up' });
     expect(t.text).not.toMatch(/ß/);
+  });
+  it('Texte für ↓, schwachen Satz und Stillstand', () => {
+    const item: PlanItem = { exerciseId: 'l', sets: 3, repMin: 8, repMax: 10, startKg: 28.5, restSec: 150, supersetWithNext: false, optional: false };
+    const ex = { stepKg: 1.5, bodyweight: false };
+    const perf = (...reps: number[]) => ({ date: 'd', sessionId: Math.random().toString(), sets: reps.map((r) => ({ kg: 28.5, reps: r })) });
+    expect(recommendationText(recommend(item, ex, perf(7, 7, 6)), item, ex).text).toBe('Letztes Mal 7 · 7 · 6. Satz 1 unter 8 Wdh., darum 27 kg und wieder 8+ Wdh.');
+    expect(recommendationText(recommend(item, ex, [perf(10, 9, 7), perf(10, 9, 7)]), item, ex).text).toBe('Letztes Mal 10 · 9 · 7. Zweimal in Folge unter 8 Wdh., darum 27 kg und wieder 8+ Wdh.');
+    expect(recommendationText(recommend(item, ex, perf(10, 9, 7)), item, ex).text).toBe('Letztes Mal 10 · 9 · 7. Ein schwacher Satz ist okay, nochmals 28.5 kg.');
+    const stall = recommendationText(recommend(item, ex, [perf(9, 8, 8), perf(9, 8, 8), perf(9, 8, 8)]), item, ex);
+    expect(stall.chip).toEqual({ label: '→ Stillstand', tone: 'hold' });
+    expect(stall.text).toBe('Letztes Mal 9 · 8 · 8. Seit 3 Einheiten 28.5 kg ohne Plus. Tipp: 10 % leichter neu aufbauen oder Übung ersetzen.');
   });
   it('Neue Übung ohne Werte', () => {
     const item: PlanItem = { exerciseId: 'x', sets: 3, repMin: 6, repMax: 8, startKg: null, restSec: null, supersetWithNext: false, optional: false };

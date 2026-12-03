@@ -5,7 +5,7 @@ import { Img } from '../components/Img';
 import { go } from '../state/router';
 import { discardWorkout, editSet, finishWorkout, logSet, skipCurrent, useApp } from '../state/store';
 import { currentIndex, currentItem, pairedWithNext, pairedWithPrev, restLeftMs } from '../lib/active';
-import { lastPerformance, roundKg } from '../lib/progression';
+import { lastPerformance, recommendFor, roundKg } from '../lib/progression';
 import { exById } from '../lib/planUtil';
 import { fmtClock, fmtKg, fmtTimer, parseKg, recommendationText, repRange, shortName, splitName } from '../lib/format';
 import { unlockAudio } from '../lib/sound';
@@ -59,11 +59,9 @@ export function Training() {
   const superset = pairedWithNext(active.items, idx) || pairedWithPrev(active.items, idx);
   const partner = pairedWithNext(active.items, idx) ? active.items[idx + 1] : pairedWithPrev(active.items, idx) ? active.items[idx - 1] : null;
   const planItem = { exerciseId: it.exerciseId, sets: it.sets, repMin: it.repMin, repMax: it.repMax, startKg: it.startKg, restSec: it.restSec, supersetWithNext: false, optional: it.optional };
-  const recText = recommendationText(
-    { trend: it.trend, kg: it.targets[0]?.kg ?? null, targets: it.targets.map((t) => t.reps), last, lastKg: last ? Math.max(0, ...last.sets.map((s) => s.kg ?? 0)) || null : null },
-    planItem,
-    ex,
-  );
+  const rec = recommendFor(planItem, ex, sessions);
+  // Vorgaben stammen vom Start der Einheit (bleiben gleich, auch wenn der Verlauf inzwischen korrigiert wurde)
+  const recText = recommendationText({ ...rec, trend: it.trend, kg: it.targets[0]?.kg ?? null, targets: it.targets.map((t) => t.reps) }, planItem, ex);
   const lastSet = last?.sets[setIdx] ?? null;
   const repDiff = lastSet ? draft.reps - lastSet.reps : 0;
   const elapsed = fmtClock((now - active.startedAt) / 1000);

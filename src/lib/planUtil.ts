@@ -1,6 +1,6 @@
 import type { Exercise, Plan, Session, Workout } from '../types';
 import { fallbackExercise } from './active';
-import { lastPerformance, recommend, summarize, type Recommendation, type TrendSummary } from './progression';
+import { recommendFor, summarize, type Recommendation, type TrendSummary } from './progression';
 
 export function exById(plan: Plan, id: string): Exercise {
   return plan.exercises.find((e) => e.id === id) ?? fallbackExercise(id);
@@ -18,7 +18,7 @@ export function estimateMinutes(w: Workout, defaultRest: number): number {
 }
 
 export function workoutRecs(plan: Plan, w: Workout, sessions: Session[]): Recommendation[] {
-  return w.items.map((it) => recommend(it, exById(plan, it.exerciseId), lastPerformance(sessions, it.exerciseId)));
+  return w.items.map((it) => recommendFor(it, exById(plan, it.exerciseId), sessions));
 }
 
 export function workoutSummary(plan: Plan, w: Workout, sessions: Session[]): TrendSummary {

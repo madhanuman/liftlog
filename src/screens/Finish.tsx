@@ -4,7 +4,7 @@ import { Img } from '../components/Img';
 import { go } from '../state/router';
 import { confirmFinish, setFinishChoice, useApp } from '../state/store';
 import { setCount, volume } from '../lib/sessions';
-import { recommend } from '../lib/progression';
+import { recommendFor } from '../lib/progression';
 import { exById } from '../lib/planUtil';
 import { baseName, fmtDateLong, fmtDuration, fmtKg, shortName } from '../lib/format';
 import type { Change } from '../lib/active';
@@ -36,12 +36,12 @@ export function Finish() {
       .map((e) => {
         const ex = exById(plan, e.exerciseId);
         const item = { exerciseId: e.exerciseId, sets: e.plannedSets ?? e.sets.length, repMin: e.repMin ?? 8, repMax: e.repMax ?? 12, startKg: null, restSec: null, supersetWithNext: false, optional: false };
-        const r = recommend(item, ex, { date: session.date, sessionId: session.id, sets: e.sets });
+        const r = recommendFor(item, ex, sessions);
         return { id: e.exerciseId, name: baseName(ex), trend: r.trend, kg: r.kg, bw: ex.bodyweight };
       });
     const rank = { up: 0, down: 1, hold: 2, new: 3 } as const;
     return list.sort((a, b) => rank[a.trend] - rank[b.trend]);
-  }, [session, plan]);
+  }, [session, plan, sessions]);
 
   if (!finish || !session) return <div className="screen plain" />;
 

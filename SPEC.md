@@ -36,17 +36,20 @@ Erste echte Daten: `docs/seed/history.json` (Training vom 02.12.2026) beim erste
 
 ## 4. Progressive Overload (Double Progression)
 
-Pro Übung mit Wdh.-Bereich `repMin–repMax` und `sets` Sätzen. Die Bewertung der **letzten Einheit dieser Übung** ist gleich wie die Formel im bisherigen Sheet:
+Pro Übung mit Wdh.-Bereich `repMin–repMax` und `sets` Sätzen. Bewertet wird die **letzte Einheit dieser Übung**, und zwar mit **ihren eigenen Planwerten** (im Eintrag gespeichert), weil eine Übung in mehreren Einheiten mit verschiedenen Sätzen/Bereichen vorkommt:
 
 ```
-m = kleinste Wdh. über alle geloggten Sätze, k = Anzahl Sätze
-m < repMin                    → ↓ reduzieren   (Gewicht − stepKg)
-k >= sets && m >= repMax      → ↑ steigern     (Gewicht + stepKg, Ziel-Wdh. = repMin)
-sonst                         → → halten       (gleiches Gewicht, Ziel: pro Satz +1 Wdh. bis repMax)
+m = kleinste Wdh., k = Anzahl Sätze, Σ = Summe über die geplanten Sätze von min(Wdh., repMax)
+Satz 1 < repMin                                        → ↓ reduzieren   (Gewicht − stepKg)
+k >= sets && Σ >= sets × repMax − 1  (1 Satz: ohne −1) → ↑ steigern     (Gewicht + stepKg, Ziel-Wdh. = repMin)
+m < repMin und die Einheit davor (gleiches Gewicht) auch → ↓ reduzieren
+m < repMin zum ersten Mal                              → → halten       («ein schwacher Satz ist okay»)
+sonst                                                  → → halten       (gleiches Gewicht, Ziel: pro Satz +1 Wdh. bis repMax)
 ```
 
+- **Stillstand:** 3 Einheiten mit gleichem Gewicht, ohne dass die neueren die älteste übertreffen (Summe Wdh.) → Chip «→ Stillstand» mit Tipp (10 % leichter neu aufbauen oder Übung ersetzen).
 - Im Training sind die Werte vorausgefüllt: Gewicht = empfohlenes Gewicht, Wdh. = Ziel pro Satz. Der Nutzer bestätigt nur noch oder passt mit ± an.
-- Die Empfehlung ist sichtbar als Chip: Lime **↑**, neutral **→**, Orange **↓**, dazu ein Satz Erklärung (z.B. «Letztes Mal 10 · 9 · 8. Schaffst du 3 × 10, gehst du nächstes Mal auf 30 kg.»).
+- Die Empfehlung ist sichtbar als Chip: Lime **↑**, neutral **→**, Orange **↓**, dazu ein Satz Erklärung (z.B. «Letztes Mal 10 · 9 · 8. Schaffst du 3 × 10 (1 Wdh. darf fehlen), gehst du nächstes Mal auf 30 kg.»).
 - Gibt es noch keine Historie, gilt `startKg` aus dem Plan mit Ziel `repMin`.
 - Home fasst die nächste Einheit zusammen: «↑ 2 steigern · ↓ 1 reduzieren · 3 halten».
 

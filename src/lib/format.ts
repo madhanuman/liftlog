@@ -146,16 +146,29 @@ export function recommendationText(rec: Recommendation, item: PlanItem, ex: Pick
     };
   }
   if (rec.trend === 'down') {
+    const why = rec.reason === 'twice' ? `Zweimal in Folge unter ${item.repMin} Wdh.` : `Satz 1 unter ${item.repMin} Wdh.`;
     return {
       chip: { label: `↓ ${unit(rec.kg)}`, tone: 'down' },
-      text: `${last}. Unter ${item.repMin} Wdh., darum ${unit(rec.kg)} und wieder ${item.repMin}+ Wdh.`,
+      text: `${last}. ${why}, darum ${unit(rec.kg)} und wieder ${item.repMin}+ Wdh.`,
+    };
+  }
+  if (rec.stalled) {
+    return {
+      chip: { label: '→ Stillstand', tone: 'hold' },
+      text: `${last}. Seit ${rec.stalled} Einheiten ${unit(rec.lastKg)} ohne Plus. Tipp: 10 % leichter neu aufbauen oder Übung ersetzen.`,
     };
   }
   const nextKg = (rec.lastKg ?? 0) + ex.stepKg;
   const delta = rec.targets.reduce((n, t, i) => n + Math.max(0, t - (rec.last!.sets[i]?.reps ?? 0)), 0);
-  return {
+  const chip: ChipView =
     // wie im Design: mehr Wdh. bei gleichem Gewicht = Lime «↑ +1 Wdh.»
-    chip: delta > 0 ? { label: `↑ +${Math.max(...rec.targets.map((t, i) => t - (rec.last!.sets[i]?.reps ?? t)), 1)} Wdh.`, tone: 'up' } : { label: '→ halten', tone: 'hold' },
-    text: `${last}. Schaffst du ${item.sets} × ${item.repMax}, gehst du nächstes Mal auf ${fmtKg(Math.round(nextKg * 100) / 100)} kg.`,
+    delta > 0 ? { label: `↑ +${Math.max(...rec.targets.map((t, i) => t - (rec.last!.sets[i]?.reps ?? t)), 1)} Wdh.`, tone: 'up' } : { label: '→ halten', tone: 'hold' };
+  if (rec.reason === 'fatigue') {
+    return { chip, text: `${last}. Ein schwacher Satz ist okay, nochmals ${unit(rec.lastKg)}.` };
+  }
+  const slack = item.sets >= 2 ? ' (1 Wdh. darf fehlen)' : '';
+  return {
+    chip,
+    text: `${last}. Schaffst du ${item.sets} × ${item.repMax}${slack}, gehst du nächstes Mal auf ${fmtKg(Math.round(nextKg * 100) / 100)} kg.`,
   };
 }

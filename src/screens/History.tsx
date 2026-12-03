@@ -4,7 +4,7 @@ import { Img } from '../components/Img';
 import { go } from '../state/router';
 import { useApp } from '../state/store';
 import { bestSet, exercisesWithHistory, plannedCount, doneEntries, setCount, sortSessionsDesc, topSeries } from '../lib/sessions';
-import { evaluate } from '../lib/progression';
+import { evaluate, rangeOf } from '../lib/progression';
 import { exById } from '../lib/planUtil';
 import { fmtDateRel, fmtKg, monthShort, shortName } from '../lib/format';
 import type { Session } from '../types';
@@ -15,7 +15,7 @@ function sessionTrend(s: Session): { label: string; style: CSSProperties } {
   let down = 0;
   for (const e of s.entries) {
     if (!e.sets.length) continue;
-    const t = evaluate(e.sets, { sets: e.plannedSets ?? e.sets.length, repMin: e.repMin ?? 0, repMax: e.repMax ?? 99 });
+    const t = evaluate(e.sets, rangeOf(e, { sets: e.sets.length, repMin: 0, repMax: 99 }));
     if (t === 'up') up++;
     if (t === 'down') down++;
   }

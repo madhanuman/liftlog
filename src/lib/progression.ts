@@ -3,10 +3,17 @@ import { sortSessionsDesc } from './sessions';
 
 export type Trend = 'up' | 'hold' | 'down' | 'new';
 
+/** Warum ↓ (oder trotz schwachem Satz →). */
+export type Reason = 'first-set' | 'twice' | 'fatigue';
+
 export interface LastPerformance {
   date: string;
   sessionId: string;
   sets: SetLog[];
+  /** Planwerte dieser Einheit (im Entry gespeichert), falls vorhanden */
+  plannedSets?: number;
+  repMin?: number;
+  repMax?: number;
 }
 
 export interface Recommendation {
@@ -17,22 +24,23 @@ export interface Recommendation {
   targets: number[];
   last: LastPerformance | null;
   lastKg: number | null;
+  reason: Reason | null;
+  /** Anzahl Einheiten mit gleichem Gewicht ohne Plus (0 = kein Stillstand) */
+  stalled: number;
 }
 
-type Range = Pick<PlanItem, 'sets' | 'repMin' | 'repMax'>;
+export type Range = Pick<PlanItem, 'sets' | 'repMin' | 'repMax'>;
+
+/** Ab so vielen Einheiten ohne Plus beim gleichen Gewicht gilt es als Stillstand. */
+export const STALL_SESSIONS = 3;
 
 export function roundKg(kg: number): number {
   return Math.round(kg * 100) / 100;
 }
 
-/** Bewertung der letzten Einheit (Formel aus dem Sheet). */
-export function evaluate(sets: SetLog[], item: Range): 'up' | 'hold' | 'down' | null {
-  if (!sets.length) return null;
-  const m = Math.min(...sets.map((s) => s.reps));
-  const k = sets.length;
-  if (m < item.repMin) return 'down';
-  if (k >= item.sets && m >= item.repMax) return 'up';
-  return 'hold';
+/** Bereich, mit dem eine Einheit bewertet wird: ihre eigenen Planwerte, sonst die aktuellen. */
+export function rangeOf(p: Pick<LastPerformance, 'plannedSets' | 'repMin' | 'repMax'>, fallback: Range): Range {
+  return { sets: p.plannedSets ?? fallback.sets, repMin: p.repMin ?? fallback.repMin, repMax: p.repMax ?? fallback.repMax };
 }
 
 /** Arbeitsgewicht einer Einheit = schwerster Satz. */
@@ -41,40 +49,112 @@ export function workingKg(sets: SetLog[]): number | null {
   return kgs.length ? Math.max(...kgs) : null;
 }
 
-export function lastPerformance(sessions: Session[], exerciseId: string, excludeSessionId?: string): LastPerformance | null {
+export interface Assessment {
+  trend: 'up' | 'hold' | 'down';
+  reason: Reason | null;
+}
+
+/**
+ * Bewertung einer Einheit (Double Progression).
+ * ↓ nur, wenn Satz 1 unter repMin liegt oder zweimal in Folge (gleiches Gewicht) ein Satz darunter.
+ * ↑ wenn alle geplanten Sätze repMax erreichen; ab 2 Sätzen darf insgesamt 1 Wdh. fehlen.
+ * `prev` = die Einheit davor (für «zweimal in Folge»).
+ */
+export function assess(sets: SetLog[], range: Range, prev?: { sets: SetLog[]; range: Range } | null): Assessment | null {
+  if (!sets.length) return null;
+  const reps = sets.map((s) => s.reps);
+  if (reps[0] < range.repMin) return { trend: 'down', reason: 'first-set' };
+  const capped = reps.slice(0, Math.max(range.sets, 1)).reduce((n, r) => n + Math.min(r, range.repMax), 0);
+  const slack = range.sets >= 2 ? 1 : 0;
+  if (sets.length >= range.sets && capped >= range.sets * range.repMax - slack) return { trend: 'up', reason: null };
+  if (Math.min(...reps) < range.repMin) {
+    const prevBelow =
+      !!prev?.sets.length && workingKg(prev.sets) === workingKg(sets) && Math.min(...prev.sets.map((s) => s.reps)) < prev.range.repMin;
+    return prevBelow ? { trend: 'down', reason: 'twice' } : { trend: 'hold', reason: 'fatigue' };
+  }
+  return { trend: 'hold', reason: null };
+}
+
+/** Nur der Trend (z.B. für Listen). */
+export function evaluate(sets: SetLog[], range: Range, prev?: { sets: SetLog[]; range: Range } | null): 'up' | 'hold' | 'down' | null {
+  return assess(sets, range, prev)?.trend ?? null;
+}
+
+/** Letzte Einheiten dieser Übung, neueste zuerst (unabhängig von der Einheit im Plan). */
+export function recentPerformances(sessions: Session[], exerciseId: string, n = STALL_SESSIONS, excludeSessionId?: string): LastPerformance[] {
+  const out: LastPerformance[] = [];
   for (const s of sortSessionsDesc(sessions)) {
     if (s.id === excludeSessionId) continue;
     const e = s.entries.find((en) => en.exerciseId === exerciseId && en.sets.length > 0);
-    if (e) return { date: s.date, sessionId: s.id, sets: e.sets };
+    if (!e) continue;
+    out.push({ date: s.date, sessionId: s.id, sets: e.sets, plannedSets: e.plannedSets, repMin: e.repMin, repMax: e.repMax });
+    if (out.length >= n) break;
   }
-  return null;
+  return out;
 }
 
-export function recommend(item: PlanItem, exercise: Pick<Exercise, 'stepKg' | 'bodyweight'>, last: LastPerformance | null): Recommendation {
+export function lastPerformance(sessions: Session[], exerciseId: string, excludeSessionId?: string): LastPerformance | null {
+  return recentPerformances(sessions, exerciseId, 1, excludeSessionId)[0] ?? null;
+}
+
+/**
+ * Stillstand: die letzten STALL_SESSIONS Einheiten mit gleichem Gewicht, und die neueren
+ * haben die älteste nicht übertroffen (Summe der Wdh.). Gibt die Anzahl zurück, sonst 0.
+ */
+export function stallCount(history: LastPerformance[], plannedSets: number): number {
+  if (history.length < STALL_SESSIONS) return 0;
+  const win = history.slice(0, STALL_SESSIONS);
+  const kg = workingKg(win[0].sets);
+  if (win.some((p) => workingKg(p.sets) !== kg)) return 0;
+  const n = Math.min(plannedSets, ...win.map((p) => p.sets.length));
+  if (n < 1) return 0;
+  const score = (p: LastPerformance) => p.sets.slice(0, n).reduce((a, s) => a + s.reps, 0);
+  const oldest = score(win[win.length - 1]);
+  return win.slice(0, -1).every((p) => score(p) <= oldest) ? STALL_SESSIONS : 0;
+}
+
+/**
+ * Empfehlung für die nächste Einheit. `history` = letzte Einheiten dieser Übung, neueste zuerst
+ * (oder nur die letzte). Bewertet wird mit den Planwerten der letzten Einheit, das Ziel gilt für `item`.
+ */
+export function recommend(
+  item: PlanItem,
+  exercise: Pick<Exercise, 'stepKg' | 'bodyweight'>,
+  history: LastPerformance[] | LastPerformance | null,
+): Recommendation {
+  const list = history == null ? [] : Array.isArray(history) ? history : [history];
+  const last = list[0] ?? null;
   const n = Math.max(1, item.sets);
   const fill = (r: number) => Array.from({ length: n }, () => r);
   if (!last || !last.sets.length) {
     const kg = exercise.bodyweight ? (item.startKg && item.startKg > 0 ? item.startKg : null) : (item.startKg ?? 0);
-    return { trend: 'new', kg, targets: fill(item.repMin), last: null, lastKg: null };
+    return { trend: 'new', kg, targets: fill(item.repMin), last: null, lastKg: null, reason: null, stalled: 0 };
   }
+  const prev = list[1] ? { sets: list[1].sets, range: rangeOf(list[1], item) } : null;
+  const { trend, reason } = assess(last.sets, rangeOf(last, item), prev)!;
   const lastKg = workingKg(last.sets);
-  const trend = evaluate(last.sets, item)!;
   const step = exercise.stepKg;
   if (trend === 'up') {
-    return { trend, kg: roundKg((lastKg ?? 0) + step), targets: fill(item.repMin), last, lastKg };
+    return { trend, kg: roundKg((lastKg ?? 0) + step), targets: fill(item.repMin), last, lastKg, reason, stalled: 0 };
   }
   if (trend === 'down') {
     let kg: number | null = lastKg == null ? null : roundKg(Math.max(0, lastKg - step));
     if (exercise.bodyweight && !kg) kg = null;
     if (!exercise.bodyweight && kg == null) kg = 0;
-    return { trend, kg, targets: fill(item.repMin), last, lastKg };
+    return { trend, kg, targets: fill(item.repMin), last, lastKg, reason, stalled: 0 };
   }
   const lastReps = last.sets.map((s) => s.reps);
   const targets = Array.from({ length: n }, (_, i) => {
     const base = lastReps[i] ?? lastReps[lastReps.length - 1];
     return Math.min(item.repMax, Math.max(item.repMin, base + 1));
   });
-  return { trend, kg: exercise.bodyweight && !lastKg ? null : lastKg, targets, last, lastKg };
+  const kg = exercise.bodyweight && !lastKg ? null : lastKg;
+  return { trend, kg, targets, last, lastKg, reason, stalled: stallCount(list, item.sets) };
+}
+
+/** Empfehlung direkt aus dem Verlauf. */
+export function recommendFor(item: PlanItem, exercise: Pick<Exercise, 'id' | 'stepKg' | 'bodyweight'>, sessions: Session[], excludeSessionId?: string): Recommendation {
+  return recommend(item, exercise, recentPerformances(sessions, exercise.id, STALL_SESSIONS, excludeSessionId));
 }
 
 export interface TrendSummary {

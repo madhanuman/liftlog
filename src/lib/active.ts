@@ -1,5 +1,5 @@
 import type { Entry, Exercise, Plan, PlanItem, Session, SetLog, Workout } from '../types';
-import { lastPerformance, recommend, type Trend } from './progression';
+import { recommendFor, type Trend } from './progression';
 
 export type ItemStatus = 'todo' | 'done' | 'skipped';
 
@@ -45,7 +45,7 @@ export interface ActiveSession {
 }
 
 export function buildTargets(item: PlanItem, ex: Exercise, sessions: Session[]): { targets: SetLog[]; trend: Trend } {
-  const rec = recommend(item, ex, lastPerformance(sessions, ex.id));
+  const rec = recommendFor(item, ex, sessions);
   return { targets: rec.targets.map((reps) => ({ kg: rec.kg, reps })), trend: rec.trend };
 }
 
