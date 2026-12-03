@@ -9,6 +9,8 @@ import { Finish } from './screens/Finish';
 import { Setup } from './screens/Setup';
 import { History } from './screens/History';
 import { SessionDetail } from './screens/SessionDetail';
+import { Replace } from './screens/Replace';
+import { Order } from './screens/Order';
 
 /** Läuft global: Ton 10 s vor Ende und am Ende der Pause, Rücksprung ins Training. */
 function RestWatcher() {
@@ -58,6 +60,12 @@ export function App() {
       break;
     case 'abschluss':
       screen = <Finish />;
+      break;
+    case 'ersetzen':
+      screen = <Replace />;
+      break;
+    case 'reihenfolge':
+      screen = <Order />;
       break;
     case 'verlauf':
       screen = route[1] ? <SessionDetail key={route[1]} id={route[1]} /> : <History />;

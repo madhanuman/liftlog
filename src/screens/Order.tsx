@@ -1,0 +1,185 @@
+import { useMemo, useState } from 'react';
+import { DndContext, KeyboardSensor, PointerSensor, TouchSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
+import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import { Icon } from '../components/Icon';
+import { Img } from '../components/Img';
+import { Redirect, useNow } from '../components/ui';
+import { go } from '../state/router';
+import { reorderActive, useApp } from '../state/store';
+import { isFixed, type ActiveItem } from '../lib/active';
+import { exById } from '../lib/planUtil';
+import { baseName, fmtClock, fmtKg, repRange } from '../lib/format';
+import type { Plan } from '../types';
+
+function SortRow({ it, n, on, plan, onPick }: { it: ActiveItem; n: number; on: boolean; plan: Plan; onPick: () => void }) {
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: it.key });
+  const ex = exById(plan, it.exerciseId);
+  const kg = it.targets[0]?.kg;
+  return (
+    <div
+      ref={setNodeRef}
+      className="row ro"
+      role="button"
+      tabIndex={0}
+      aria-pressed={on}
+      onClick={onPick}
+      style={{
+        cursor: 'pointer',
+        transform: CSS.Transform.toString(transform),
+        transition,
+        zIndex: isDragging ? 5 : undefined,
+        position: 'relative',
+        ...(on || isDragging
+          ? { background: '#FFFFFF', border: '2px solid #0E1A14', boxShadow: '0 12px 30px rgba(14,26,20,.12)' }
+          : { background: 'rgba(255,255,255,.55)', border: '2px solid transparent' }),
+      }}
+    >
+      <span className="dot" style={{ fontSize: 22, width: 22, textAlign: 'center', color: '#8E9C93', flexShrink: 0 }}>
+        {n}
+      </span>
+      <Img file={ex.image} focus={ex.focus} style={{ width: 48, height: 48, borderRadius: 999, flexShrink: 0 }} />
+      <span style={{ display: 'flex', flexDirection: 'column', gap: 2, flexGrow: 1, minWidth: 0 }}>
+        <span style={{ fontSize: 15, fontWeight: 700 }}>{baseName(ex)}</span>
+        <span style={{ fontSize: 13, fontWeight: 500, color: '#56655C' }}>
+          {it.sets} × {repRange(it)}
+          {kg ? ` · ${fmtKg(kg)} kg` : ''}
+          {it.logged.length ? ` · ${it.logged.length} erledigt` : ''}
+        </span>
+      </span>
+      <span
+        ref={setActivatorNodeRef}
+        {...attributes}
+        {...listeners}
+        aria-label={`${baseName(ex)} verschieben`}
+        onClick={(e) => e.stopPropagation()}
+        style={{ touchAction: 'none', padding: 10, margin: -10, display: 'flex', cursor: 'grab' }}
+      >
+        <Icon name="grip" color="#8E9C93" />
+      </span>
+    </div>
+  );
+}
+
+export function Order() {
+  const { active, plan } = useApp();
+  const now = useNow(1000);
+  const fixed = useMemo(() => (active ? active.items.filter((x) => isFixed(active, x)) : []), [active]);
+  const [order, setOrder] = useState<string[]>(() => (active ? active.items.filter((x) => !isFixed(active, x)).map((x) => x.key) : []));
+  const [sel, setSel] = useState<string | null>(null);
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 120, tolerance: 6 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+
+  if (!active) return <Redirect to="" />;
+  const byKey = new Map(active.items.map((x) => [x.key, x]));
+  const open = order.map((k) => byKey.get(k)).filter((x): x is ActiveItem => !!x);
+
+  const move = (d: number) => {
+    if (!sel) return;
+    const i = order.indexOf(sel);
+    const j = i + d;
+    if (i < 0 || j < 0 || j >= order.length) return;
+    setOrder(arrayMove(order, i, j));
+  };
+
+  const onDragEnd = (e: DragEndEvent) => {
+    const { active: a, over } = e;
+    setSel(String(a.id));
+    if (!over || a.id === over.id) return;
+    setOrder((o) => arrayMove(o, o.indexOf(String(a.id)), o.indexOf(String(over.id))));
+  };
+
+  const apply = async () => {
+    await reorderActive(order);
+    go('training', true);
+  };
+
+  return (
+    <div className="screen grad55">
+      <div className="scroll" style={{ paddingBottom: 120 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <button className="cb g a" aria-label="Zurück zum Training" onClick={() => go('training', true)}>
+            <Icon name="back" />
+          </button>
+          <span className="chip g" style={{ height: 44, boxSizing: 'border-box', padding: '0 16px', fontSize: 14 }}>
+            {active.workoutName} · {fmtClock((now - active.startedAt) / 1000)}
+          </span>
+        </div>
+
+        <h1 style={{ margin: '22px 0 6px', fontSize: 30, lineHeight: 1.12, fontWeight: 700, letterSpacing: -1 }}>Reihenfolge</h1>
+        <p style={{ margin: '0 0 18px', fontSize: 14, fontWeight: 500, color: '#56655C', lineHeight: 1.45 }}>
+          Tippe eine Übung an und schieb sie nach vorne oder hinten. Erledigtes bleibt, wo es ist.
+        </p>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {fixed.map((it) => {
+            const ex = exById(plan, it.exerciseId);
+            if (it.key === active.current) {
+              return (
+                <div key={it.key} className="row ro g" style={{ outline: '2px solid #B8E62A', outlineOffset: -2 }}>
+                  <Img file={ex.image} focus={ex.focus} style={{ width: 52, height: 52, borderRadius: 999, flexShrink: 0 }} />
+                  <span style={{ display: 'flex', flexDirection: 'column', gap: 2, flexGrow: 1, minWidth: 0 }}>
+                    <span style={{ fontSize: 15, fontWeight: 700 }}>{baseName(ex)}</span>
+                    <span style={{ fontSize: 13, fontWeight: 500, color: '#56655C' }}>
+                      Satz {it.logged.length + 1} von {it.sets} · läuft
+                    </span>
+                  </span>
+                  <span className="chip" style={{ background: '#D6FF3D', padding: '4px 10px', fontSize: 12 }}>
+                    Jetzt
+                  </span>
+                </div>
+              );
+            }
+            const kg = it.logged.find((s) => s.kg)?.kg;
+            return (
+              <div key={it.key} className="row ro" style={{ background: 'rgba(14,26,20,.04)' }}>
+                <Img file={ex.image} focus={ex.focus} style={{ width: 52, height: 52, borderRadius: 999, flexShrink: 0, opacity: 0.5 }} />
+                <span style={{ display: 'flex', flexDirection: 'column', gap: 2, flexGrow: 1, minWidth: 0, color: '#6E7D74' }}>
+                  <span style={{ fontSize: 15, fontWeight: 700, textDecoration: 'line-through' }}>{baseName(ex)}</span>
+                  <span style={{ fontSize: 13, fontWeight: 500 }}>
+                    {it.status === 'skipped' ? 'übersprungen' : `${kg ? `${fmtKg(kg)} kg · ` : ''}${it.logged.map((s) => s.reps).join(' · ')}`}
+                  </span>
+                </span>
+                {it.status !== 'skipped' && (
+                  <span role="img" aria-label="Erledigt, fixiert" style={{ width: 28, height: 28, borderRadius: 999, background: '#0E1A14', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                    <Icon name="check" size={14} sw={3.2} color="#D6FF3D" />
+                  </span>
+                )}
+              </div>
+            );
+          })}
+
+          {open.length > 0 && <span style={{ fontSize: 12, fontWeight: 700, color: '#56655C', margin: '10px 0 2px' }}>Als Nächstes</span>}
+
+          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+            <SortableContext items={order} strategy={verticalListSortingStrategy}>
+              {open.map((it, i) => (
+                <SortRow key={it.key} it={it} n={fixed.length + i + 1} on={sel === it.key} plan={plan} onPick={() => setSel(sel === it.key ? null : it.key)} />
+              ))}
+            </SortableContext>
+          </DndContext>
+        </div>
+      </div>
+
+      <div className="bottom" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div className="g" style={{ display: 'flex', gap: 4, padding: 6, borderRadius: 999, boxShadow: '0 8px 30px rgba(14,26,20,.08)' }}>
+          <button className="cb" onClick={() => move(-1)} disabled={!sel} aria-label="Ausgewählte Übung nach vorne" style={{ width: 52, height: 52, border: 0, background: 'rgba(14,26,20,.06)' }}>
+            <Icon name="up" sw={2.2} />
+          </button>
+          <button className="cb" onClick={() => move(1)} disabled={!sel} aria-label="Ausgewählte Übung nach hinten" style={{ width: 52, height: 52, border: 0, background: 'rgba(14,26,20,.06)' }}>
+            <Icon name="down" sw={2.2} />
+          </button>
+        </div>
+        <button className="primary" onClick={() => void apply()} style={{ flexGrow: 1, width: 'auto' }}>
+          <span className="ic">
+            <Icon name="check" size={16} sw={3} color="#0E1A14" />
+          </span>
+          Übernehmen
+        </button>
+      </div>
+    </div>
+  );
+}
