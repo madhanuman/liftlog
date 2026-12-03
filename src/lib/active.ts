@@ -1,0 +1,352 @@
+import type { Entry, Exercise, Plan, PlanItem, Session, SetLog, Workout } from '../types';
+import { lastPerformance, recommend, type Trend } from './progression';
+
+export type ItemStatus = 'todo' | 'done' | 'skipped';
+
+export interface ActiveItem {
+  key: string;
+  exerciseId: string;
+  /** Platz im Plan (Index in workout.items), -1 = zusätzlich */
+  slot: number;
+  planExerciseId: string | null;
+  sets: number;
+  repMin: number;
+  repMax: number;
+  restSec: number | null;
+  startKg: number | null;
+  optional: boolean;
+  /** Supersatz-Partner (Key der nächsten Übung im Plan) */
+  pairKey: string | null;
+  status: ItemStatus;
+  logged: SetLog[];
+  /** vorausgefüllte Werte pro Satz */
+  targets: SetLog[];
+  trend: Trend;
+}
+
+export interface RestState {
+  startedAt: number;
+  endsAt: number;
+  durationSec: number;
+  pausedLeftMs: number | null;
+}
+
+export interface ActiveSession {
+  id: string;
+  workoutId: string;
+  workoutName: string;
+  date: string;
+  startedAt: number;
+  items: ActiveItem[];
+  current: string | null;
+  rest: RestState | null;
+  slotCount: number;
+  seq: number;
+}
+
+export function buildTargets(item: PlanItem, ex: Exercise, sessions: Session[]): { targets: SetLog[]; trend: Trend } {
+  const rec = recommend(item, ex, lastPerformance(sessions, ex.id));
+  return { targets: rec.targets.map((reps) => ({ kg: rec.kg, reps })), trend: rec.trend };
+}
+
+export function startSession(workout: Workout, plan: Plan, sessions: Session[], now: number, date: string): ActiveSession {
+  const keyOf = (i: number) => `k${i}`;
+  const items: ActiveItem[] = workout.items.map((it, i) => {
+    const ex = plan.exercises.find((e) => e.id === it.exerciseId) ?? fallbackExercise(it.exerciseId);
+    const { targets, trend } = buildTargets(it, ex, sessions);
+    return {
+      key: keyOf(i),
+      exerciseId: it.exerciseId,
+      slot: i,
+      planExerciseId: it.exerciseId,
+      sets: it.sets,
+      repMin: it.repMin,
+      repMax: it.repMax,
+      restSec: it.restSec,
+      startKg: it.startKg,
+      optional: it.optional,
+      pairKey: it.supersetWithNext && i + 1 < workout.items.length ? keyOf(i + 1) : null,
+      status: 'todo',
+      logged: [],
+      targets,
+      trend,
+    };
+  });
+  return {
+    id: `s-${now.toString(36)}`,
+    workoutId: workout.id,
+    workoutName: workout.name,
+    date,
+    startedAt: now,
+    items,
+    current: items[0]?.key ?? null,
+    rest: null,
+    slotCount: workout.items.length,
+    seq: workout.items.length,
+  };
+}
+
+export function fallbackExercise(id: string): Exercise {
+  return { id, name: id, muscle: '', image: null, stepKg: 2.5, bodyweight: false };
+}
+
+const remaining = (it: ActiveItem | undefined) => !!it && it.status === 'todo' && it.logged.length < it.sets;
+
+export function pairedWithNext(items: ActiveItem[], i: number): boolean {
+  const it = items[i];
+  return !!it?.pairKey && items[i + 1]?.key === it.pairKey;
+}
+
+export function pairedWithPrev(items: ActiveItem[], i: number): boolean {
+  return i > 0 && pairedWithNext(items, i - 1);
+}
+
+export function restOf(items: ActiveItem[], i: number, defaultRest: number): number {
+  const it = items[i];
+  if (it.restSec != null) return it.restSec;
+  if (pairedWithNext(items, i) && items[i + 1].restSec != null) return items[i + 1].restSec!;
+  if (pairedWithPrev(items, i) && items[i - 1].restSec != null) return items[i - 1].restSec!;
+  return defaultRest;
+}
+
+function nextRemaining(items: ActiveItem[], i: number): ActiveItem | null {
+  for (let j = i + 1; j < items.length; j++) if (remaining(items[j])) return items[j];
+  for (let j = 0; j < i; j++) if (remaining(items[j])) return items[j];
+  return null;
+}
+
+export function currentIndex(s: ActiveSession): number {
+  return s.items.findIndex((x) => x.key === s.current);
+}
+
+export function currentItem(s: ActiveSession): ActiveItem | null {
+  return s.items.find((x) => x.key === s.current) ?? null;
+}
+
+export interface CompleteResult {
+  session: ActiveSession;
+  /** Pause in Sekunden, 0 = keine Pause (Supersatz) */
+  restSec: number;
+  finished: boolean;
+}
+
+/** Satz der aktuellen Übung abschliessen und zum nächsten Schritt springen. */
+export function completeSet(s: ActiveSession, set: SetLog, defaultRest: number): CompleteResult {
+  const i = currentIndex(s);
+  if (i < 0) return { session: s, restSec: 0, finished: true };
+  const items = s.items.map((x) => ({ ...x }));
+  const it = items[i];
+  it.logged = [...it.logged, set];
+  if (it.logged.length >= it.sets) it.status = 'done';
+
+  let next: ActiveItem | null;
+  let rest: number;
+  if (pairedWithNext(items, i) && remaining(items[i + 1])) {
+    next = items[i + 1];
+    rest = 0;
+  } else if (pairedWithPrev(items, i) && remaining(items[i - 1])) {
+    next = items[i - 1];
+    rest = restOf(items, i, defaultRest);
+  } else if (remaining(it)) {
+    next = it;
+    rest = restOf(items, i, defaultRest);
+  } else {
+    next = nextRemaining(items, i);
+    rest = restOf(items, i, defaultRest);
+  }
+  const session = { ...s, items, current: next?.key ?? null, rest: null };
+  if (!next) return { session, restSec: 0, finished: true };
+  return { session, restSec: rest, finished: false };
+}
+
+export function editLoggedSet(s: ActiveSession, key: string, index: number, set: SetLog): ActiveSession {
+  return {
+    ...s,
+    items: s.items.map((x) => (x.key === key ? { ...x, logged: x.logged.map((l, j) => (j === index ? set : l)) } : x)),
+  };
+}
+
+/** Übung überspringen. */
+export function skipItem(s: ActiveSession, key: string): { session: ActiveSession; finished: boolean } {
+  const i = s.items.findIndex((x) => x.key === key);
+  if (i < 0) return { session: s, finished: false };
+  const items = s.items.map((x) => (x.key === key ? { ...x, status: (x.logged.length ? 'done' : 'skipped') as ItemStatus } : x));
+  let current = s.current;
+  if (current === key || !remaining(items.find((x) => x.key === current))) {
+    current = nextRemaining(items, i)?.key ?? null;
+  }
+  return { session: { ...s, items, current, rest: null }, finished: current == null };
+}
+
+/** «Später machen»: ans Ende schieben. */
+export function moveToEnd(s: ActiveSession, key: string): ActiveSession {
+  const i = s.items.findIndex((x) => x.key === key);
+  if (i < 0) return s;
+  const items = [...s.items];
+  const [it] = items.splice(i, 1);
+  items.push(it);
+  let current = s.current;
+  if (current === key) {
+    const nxt = items.slice(i).find(remaining) ?? items.find(remaining);
+    current = nxt?.key ?? null;
+  }
+  return { ...s, items, current, rest: null };
+}
+
+export function isFixed(s: ActiveSession, it: ActiveItem): boolean {
+  return it.status !== 'todo' || it.key === s.current;
+}
+
+/** Neue Reihenfolge der offenen Übungen; fixierte bleiben an ihrem Platz. */
+export function reorder(s: ActiveSession, openKeys: string[]): ActiveSession {
+  const open = s.items.filter((x) => !isFixed(s, x));
+  if (open.length !== openKeys.length || !open.every((x) => openKeys.includes(x.key))) return s;
+  const byKey = new Map(s.items.map((x) => [x.key, x]));
+  let k = 0;
+  const items = s.items.map((x) => (isFixed(s, x) ? x : byKey.get(openKeys[k++])!));
+  return { ...s, items };
+}
+
+/** Übung ersetzen. Bereits geloggte Sätze bleiben bei der alten Übung. */
+export function replaceItem(s: ActiveSession, key: string, ex: Exercise, sessions: Session[]): ActiveSession {
+  const i = s.items.findIndex((x) => x.key === key);
+  if (i < 0) return s;
+  const old = s.items[i];
+  const planLike: PlanItem = {
+    exerciseId: ex.id,
+    sets: Math.max(1, old.sets - old.logged.length),
+    repMin: old.repMin,
+    repMax: old.repMax,
+    startKg: null,
+    restSec: old.restSec,
+    supersetWithNext: false,
+    optional: old.optional,
+  };
+  const { targets, trend } = buildTargets(planLike, ex, sessions);
+  const fresh: ActiveItem = {
+    ...old,
+    exerciseId: ex.id,
+    sets: planLike.sets,
+    startKg: null,
+    status: 'todo',
+    logged: [],
+    targets,
+    trend,
+  };
+  const items = [...s.items];
+  let current = s.current;
+  if (old.logged.length) {
+    const newKey = `k${s.seq}`;
+    items[i] = { ...old, status: 'done', sets: old.logged.length, pairKey: null };
+    items.splice(i + 1, 0, { ...fresh, key: newKey });
+    if (current === key) current = newKey;
+    return { ...s, items, current, seq: s.seq + 1 };
+  }
+  items[i] = fresh;
+  return { ...s, items };
+}
+
+export function startRest(now: number, sec: number): RestState {
+  return { startedAt: now, endsAt: now + sec * 1000, durationSec: sec, pausedLeftMs: null };
+}
+
+export function restLeftMs(r: RestState, now: number): number {
+  return Math.max(0, r.pausedLeftMs ?? r.endsAt - now);
+}
+
+export function adjustRest(r: RestState, deltaSec: number, now: number): RestState {
+  const left = restLeftMs(r, now);
+  const nextLeft = Math.max(0, left + deltaSec * 1000);
+  const durationSec = Math.max(1, r.durationSec + (nextLeft - left) / 1000);
+  if (r.pausedLeftMs != null) return { ...r, pausedLeftMs: nextLeft, durationSec };
+  return { ...r, endsAt: now + nextLeft, durationSec };
+}
+
+export function toggleRestPause(r: RestState, now: number): RestState {
+  if (r.pausedLeftMs != null) return { ...r, endsAt: now + r.pausedLeftMs, pausedLeftMs: null };
+  return { ...r, pausedLeftMs: restLeftMs(r, now) };
+}
+
+export function isFinishedAll(s: ActiveSession): boolean {
+  return !s.items.some(remaining);
+}
+
+/** Abgeschlossene Einheit für die Historie. */
+export function toSession(s: ActiveSession, now: number): Session {
+  const entries: Entry[] = [];
+  for (const it of s.items) {
+    if (it.logged.length) {
+      entries.push({ exerciseId: it.exerciseId, sets: it.logged, plannedSets: it.sets, repMin: it.repMin, repMax: it.repMax });
+    } else if (it.status === 'skipped') {
+      entries.push({ exerciseId: it.exerciseId, sets: [], skipped: true, plannedSets: it.sets, repMin: it.repMin, repMax: it.repMax });
+    }
+  }
+  const doneSlots = new Set(s.items.filter((x) => x.logged.length).map((x) => x.slot));
+  return {
+    id: s.id,
+    date: s.date,
+    workoutId: s.workoutId,
+    workoutName: s.workoutName,
+    startedAt: s.startedAt,
+    endedAt: now,
+    durationSec: Math.round((now - s.startedAt) / 1000),
+    partial: doneSlots.size < s.slotCount,
+    plannedCount: s.slotCount,
+    entries,
+    updatedAt: new Date(now).toISOString(),
+  };
+}
+
+export type Change =
+  | { id: string; kind: 'replace'; slot: number; from: string; to: string }
+  | { id: string; kind: 'skip'; slot: number; exerciseId: string }
+  | { id: string; kind: 'order'; order: number[] };
+
+/** Abweichungen vom Plan, für «Nur heute / Im Plan speichern». */
+export function detectChanges(s: ActiveSession, workout: Workout): Change[] {
+  const out: Change[] = [];
+  for (let slot = 0; slot < workout.items.length; slot++) {
+    const its = s.items.filter((x) => x.slot === slot);
+    if (!its.length) continue;
+    const final = its[its.length - 1];
+    const planEx = workout.items[slot].exerciseId;
+    const logged = its.some((x) => x.logged.length);
+    if (final.exerciseId !== planEx && (final.logged.length || final.status === 'todo')) {
+      out.push({ id: `replace-${slot}`, kind: 'replace', slot, from: planEx, to: final.exerciseId });
+    } else if (!logged && its.every((x) => x.status === 'skipped') && !workout.items[slot].optional) {
+      out.push({ id: `skip-${slot}`, kind: 'skip', slot, exerciseId: planEx });
+    }
+  }
+  const order: number[] = [];
+  for (const it of s.items) if (it.slot >= 0 && !order.includes(it.slot)) order.push(it.slot);
+  const identity = order.every((v, i) => i === 0 || v > order[i - 1]);
+  if (!identity) out.push({ id: 'order', kind: 'order', order });
+  return out;
+}
+
+/** Übernommene Änderungen in die Einheit des Plans schreiben. */
+export function applyChanges(workout: Workout, changes: Change[], defaultRest: number): Workout {
+  const n = workout.items.length;
+  let order = Array.from({ length: n }, (_, i) => i);
+  const orderChange = changes.find((c) => c.kind === 'order');
+  if (orderChange && orderChange.kind === 'order') {
+    const rest = order.filter((i) => !orderChange.order.includes(i));
+    order = [...orderChange.order.filter((i) => i < n), ...rest];
+  }
+  const removed = new Set(changes.filter((c) => c.kind === 'skip').map((c) => (c as { slot: number }).slot));
+  const replaced = new Map<number, string>();
+  for (const c of changes) if (c.kind === 'replace') replaced.set(c.slot, c.to);
+
+  const slots = order.filter((i) => !removed.has(i));
+  const items = slots.map((slot, pos) => {
+    const it = { ...workout.items[slot] };
+    if (replaced.has(slot)) it.exerciseId = replaced.get(slot)!;
+    const partnerKept = it.supersetWithNext && slots[pos + 1] === slot + 1;
+    if (it.supersetWithNext && !partnerKept) {
+      it.supersetWithNext = false;
+      if (it.restSec == null) it.restSec = workout.items[slot + 1]?.restSec ?? defaultRest;
+    }
+    return it;
+  });
+  return { ...workout, items };
+}
