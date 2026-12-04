@@ -12,14 +12,14 @@ window.addEventListener('hashchange', () => {
   listeners.forEach((fn) => fn());
 });
 
+/** Meldet jeden Screen-Wechsel (auch `go(…, true)`, das kein hashchange auslöst). */
+export function subscribeRoute(fn: () => void): () => void {
+  listeners.add(fn);
+  return () => void listeners.delete(fn);
+}
+
 export function useRoute(): string[] {
-  return useSyncExternalStore(
-    (fn) => {
-      listeners.add(fn);
-      return () => listeners.delete(fn);
-    },
-    () => current,
-  );
+  return useSyncExternalStore(subscribeRoute, () => current);
 }
 
 export function go(path: string, replace = false): void {

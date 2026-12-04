@@ -8,7 +8,8 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      registerType: 'autoUpdate',
+      // neue Version erst einspielen, wenn kein Training läuft (src/lib/update.ts, main.tsx)
+      registerType: 'prompt',
       injectRegister: false,
       includeAssets: ['icons/apple-touch-icon.png', 'icons/favicon.svg'],
       manifest: {

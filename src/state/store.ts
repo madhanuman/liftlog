@@ -62,20 +62,32 @@ export function getState(): State {
   return state;
 }
 
+export function subscribe(fn: () => void): () => void {
+  listeners.add(fn);
+  return () => void listeners.delete(fn);
+}
+
 export function useApp(): State {
-  return useSyncExternalStore(
-    (fn) => {
-      listeners.add(fn);
-      return () => listeners.delete(fn);
-    },
-    () => state,
-  );
+  return useSyncExternalStore(subscribe, () => state);
 }
 
 backup.subscribe(() => setState({ backup: backup.status }));
 
 async function snapshot(): Promise<BackupFile> {
   return buildBackup(state.plan, state.settings, state.sessions, state.updatedAt, state.deleted);
+}
+
+/** Notfall-Export für die Fehleranzeige: liest direkt aus der Datenbank, falls der Start nicht geklappt hat. */
+export async function rescueBackup(): Promise<BackupFile> {
+  if (state.ready && state.setupDone) return snapshot();
+  const [plan, settings, sessions, updatedAt, deleted] = await Promise.all([
+    kv.get<Plan>('plan'),
+    kv.get<Settings>('settings'),
+    sessionsDb.all(),
+    kv.get<string>('updatedAt'),
+    kv.get<Record<string, string>>('deleted'),
+  ]);
+  return buildBackup(plan ?? state.plan, { ...DEFAULT_SETTINGS, ...(settings ?? {}) }, sessions, updatedAt ?? state.updatedAt, deleted ?? {});
 }
 
 /** GitHub-Stand eines anderen Geräts übernehmen (Einheiten vereinigen, neuerer Plan gewinnt). */
