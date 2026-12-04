@@ -1,4 +1,5 @@
 import type { Entry, Plan, Session, SetLog } from '../types';
+import { addDays, daysBetween } from './format';
 
 export function sortSessionsDesc(sessions: Session[]): Session[] {
   return [...sessions].sort((a, b) => {
@@ -151,4 +152,42 @@ export function nextWorkoutId(plan: Plan, sessions: Session[], skipAfter?: strin
 /** Letzte Einheit, die für den Zyklus zählt (für «Überspringen»). */
 export function lastCycleSession(plan: Plan, sessions: Session[]): Session | null {
   return sortSessionsDesc(sessions).find((s) => plan.cycle.includes(s.workoutId) && countsForCycle(s, plan)) ?? null;
+}
+
+export interface MuscleSets {
+  muscle: string;
+  /** direkte Sätze pro Woche (Durchschnitt) */
+  perWeek: number;
+}
+
+/**
+ * Direkte Sätze pro Muskel (Hauptmuskel der Übung) und Woche: Durchschnitt über die letzten `weeks` Wochen bis heute,
+ * bei kürzerem Verlauf über die Zeit seit der ersten Einheit (mindestens 1 Woche). Muskeln aus dem Plan erscheinen
+ * auch ohne Sätze. Grösste zuerst.
+ */
+export function weeklySetsByMuscle(plan: Plan, sessions: Session[], today: string, weeks = 4): MuscleSets[] {
+  if (!sessions.length) return [];
+  const days = weeks * 7;
+  const from = addDays(today, -(days - 1));
+  const first = sessions.reduce((min, s) => (s.date < min ? s.date : min), sessions[0].date);
+  const span = Math.min(days, daysBetween(first, today) + 1);
+  const perWeekDivisor = Math.max(1, span / 7);
+  const muscleOf = new Map(plan.exercises.map((e) => [e.id, e.muscle]));
+  const sums = new Map<string, number>();
+  for (const w of plan.workouts) {
+    for (const it of w.items) {
+      const m = muscleOf.get(it.exerciseId);
+      if (m) sums.set(m, 0);
+    }
+  }
+  for (const s of sessions) {
+    if (s.date < from || s.date > today) continue;
+    for (const e of s.entries) {
+      const m = muscleOf.get(e.exerciseId);
+      if (m) sums.set(m, (sums.get(m) ?? 0) + e.sets.length);
+    }
+  }
+  return [...sums]
+    .map(([muscle, n]) => ({ muscle, perWeek: n / perWeekDivisor }))
+    .sort((a, b) => b.perWeek - a.perWeek || a.muscle.localeCompare(b.muscle, 'de'));
 }

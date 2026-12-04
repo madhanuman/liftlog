@@ -3,10 +3,10 @@ import { Nav } from '../components/ui';
 import { Img } from '../components/Img';
 import { go } from '../state/router';
 import { useApp } from '../state/store';
-import { bestSet, exercisesWithHistory, plannedCount, doneEntries, setCount, sortSessionsDesc, strengthSeries } from '../lib/sessions';
+import { bestSet, exercisesWithHistory, plannedCount, doneEntries, setCount, sortSessionsDesc, strengthSeries, weeklySetsByMuscle, type MuscleSets } from '../lib/sessions';
 import { evaluate, rangeOf } from '../lib/progression';
 import { exById } from '../lib/planUtil';
-import { fmtDateRel, fmtKg, monthShort, shortName } from '../lib/format';
+import { fmtDateRel, fmtKg, localDate, monthShort, shortName } from '../lib/format';
 import type { Session } from '../types';
 import { C, TONE } from '../theme';
 
@@ -25,6 +25,56 @@ function sessionTrend(s: Session): { label: string; style: CSSProperties } {
   return { label: '→', style: TONE.hold };
 }
 
+/** Richtwert fürs Muskelwachstum: direkte Sätze pro Muskel und Woche. */
+const TARGET = { min: 10, max: 20 };
+
+/** Meter-Liste: pro Muskel ein Balken auf gemeinsamer Skala, Richtwert als Band dahinter, Zahl am Ende. */
+function MuscleVolume({ rows }: { rows: MuscleSets[] }) {
+  const top = Math.max(24, Math.ceil(Math.max(...rows.map((r) => r.perWeek))));
+  const pct = (v: number) => `${(v / top) * 100}%`;
+  return (
+    <div className="g" style={{ borderRadius: 24, padding: '12px 16px 14px', display: 'flex', flexDirection: 'column', gap: 4 }}>
+      <table style={{ width: '100%', borderCollapse: 'separate', borderSpacing: '0 8px' }}>
+        <caption className="sr">Direkte Sätze pro Muskel und Woche, Durchschnitt der letzten 4 Wochen</caption>
+        <thead aria-hidden>
+          <tr>
+            <td />
+            <td>
+              <div style={{ position: 'relative', height: 12 }}>
+                {[TARGET.min, TARGET.max].map((v) => (
+                  <span key={v} style={{ position: 'absolute', left: pct(v), top: 0, transform: 'translateX(-50%)', fontSize: 11, lineHeight: '12px', fontWeight: 600, color: C.text3 }}>
+                    {v}
+                  </span>
+                ))}
+              </div>
+            </td>
+            <td />
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.muscle}>
+              <th scope="row" style={{ textAlign: 'left', fontSize: 13, fontWeight: 600, color: C.ink2, whiteSpace: 'nowrap', paddingRight: 10 }}>
+                {r.muscle}
+              </th>
+              <td style={{ width: '100%' }}>
+                <div aria-hidden style={{ position: 'relative', height: 12, borderRadius: 4, background: C.neutralBg }}>
+                  <div style={{ position: 'absolute', top: 0, bottom: 0, left: pct(TARGET.min), width: pct(TARGET.max - TARGET.min), background: 'rgba(214,255,61,.42)' }} />
+                  {r.perWeek > 0 && <div style={{ position: 'absolute', left: 0, top: 3, height: 6, width: pct(r.perWeek), background: C.ink, borderRadius: '0 3px 3px 0' }} />}
+                </div>
+              </td>
+              <td style={{ paddingLeft: 10, textAlign: 'right', fontSize: 13, fontWeight: 700, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{Math.round(r.perWeek)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <span style={{ fontSize: 11, fontWeight: 500, color: C.text3 }}>
+        Sätze, in denen der Muskel die Hauptarbeit macht. Lime hinterlegt: Richtwert fürs Wachstum, {TARGET.min}–{TARGET.max} pro Woche.
+      </span>
+    </div>
+  );
+}
+
 export function History() {
   const { plan, sessions } = useApp();
   const exIds = useMemo(() => exercisesWithHistory(sessions), [sessions]);
@@ -32,6 +82,8 @@ export function History() {
   const cur = sel && exIds.includes(sel) ? sel : exIds[0];
   const series = useMemo(() => (cur ? strengthSeries(sessions, cur, 8) : []), [sessions, cur]);
   const list = useMemo(() => sortSessionsDesc(sessions), [sessions]);
+  const today = localDate();
+  const muscles = useMemo(() => weeklySetsByMuscle(plan, sessions, today), [plan, sessions, today]);
 
   const ex = cur ? exById(plan, cur) : null;
   const byKg = series.some((p) => p.kg > 0);
@@ -145,6 +197,16 @@ export function History() {
             </div>
           ) : (
             <div className="g" style={{ borderRadius: 24, padding: '18px 16px', fontSize: 14, fontWeight: 500, color: C.text2 }}>Noch kein Verlauf. Nach dem ersten Training siehst du hier deine Topsätze.</div>
+          )}
+
+          {muscles.length > 0 && (
+            <>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 6 }}>
+                <span style={{ fontSize: 16, fontWeight: 700 }}>Sätze pro Muskel</span>
+                <span style={{ fontSize: 13, fontWeight: 600, color: C.text2 }}>pro Woche · Ø 4 Wochen</span>
+              </div>
+              <MuscleVolume rows={muscles} />
+            </>
           )}
 
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 6 }}>

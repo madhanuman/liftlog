@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bestSet, countsForCycle, exercisesWithHistory, nextWorkoutId, setCount, strengthSeries, topSeries, volume } from './sessions';
+import { bestSet, countsForCycle, exercisesWithHistory, nextWorkoutId, setCount, strengthSeries, topSeries, volume, weeklySetsByMuscle } from './sessions';
 import seedPlan from '../../docs/seed/plan.json';
 import type { Plan, Session } from '../types';
 
@@ -67,5 +67,40 @@ describe('Kraftverlauf', () => {
     });
     const list = [at('a', '2026-11-02', 8), at('d', '2026-11-05', 6, true), at('b', '2026-11-09', 8)];
     expect(strengthSeries(list, 'bank').map((p) => p.sessionId)).toEqual(['a', 'b']);
+  });
+});
+
+describe('Sätze pro Muskel und Woche', () => {
+  const mini: Plan = {
+    version: 1,
+    cycle: ['w'],
+    finishImage: null,
+    exercises: [
+      { id: 'bank', name: 'Bank', muscle: 'Brust', image: null, stepKg: 2.5, bodyweight: false },
+      { id: 'latzug', name: 'Latzug', muscle: 'Rücken', image: null, stepKg: 2.5, bodyweight: false },
+      { id: 'curl', name: 'Curl', muscle: 'Bizeps', image: null, stepKg: 1, bodyweight: false },
+      { id: 'wade', name: 'Wade', muscle: 'Waden', image: null, stepKg: 5, bodyweight: false },
+    ],
+    workouts: [{ id: 'w', name: 'W', kind: '', image: null, optionalInCycle: false, items: ['bank', 'latzug', 'curl', 'wade'].map((exerciseId) => ({ exerciseId, sets: 3, repMin: 8, repMax: 10, startKg: null, restSec: null, supersetWithNext: false, optional: false })) }],
+  };
+  const at = (date: string, done: Record<string, number>): Session => ({
+    id: date, date, workoutId: 'w', entries: Object.entries(done).map(([exerciseId, n]) => ({ exerciseId, sets: Array.from({ length: n }, () => ({ kg: 10, reps: 8 })) })),
+  });
+
+  it('direkte Sätze der letzten 4 Wochen, Ø pro Woche, grösste zuerst, Plan-Muskeln auch mit 0', () => {
+    const list = [at('2026-11-06', { bank: 3 }), at('2026-11-07', { bank: 3, latzug: 3 }), at('2026-11-20', { bank: 4, curl: 2 }), at('2026-12-04', { latzug: 3 })];
+    expect(weeklySetsByMuscle(mini, list, '2026-12-04')).toEqual([
+      { muscle: 'Brust', perWeek: 1.75 },
+      { muscle: 'Rücken', perWeek: 1.5 },
+      { muscle: 'Bizeps', perWeek: 0.5 },
+      { muscle: 'Waden', perWeek: 0 },
+    ]);
+  });
+  it('kürzerer Verlauf: durch die Wochen seit der ersten Einheit (mindestens 1)', () => {
+    expect(weeklySetsByMuscle(mini, [at('2026-11-21', { bank: 4 }), at('2026-12-01', { bank: 2 })], '2026-12-04')[0]).toEqual({ muscle: 'Brust', perWeek: 3 });
+    expect(weeklySetsByMuscle(mini, [at('2026-12-03', { bank: 5 })], '2026-12-04')[0]).toEqual({ muscle: 'Brust', perWeek: 5 });
+  });
+  it('ohne Einheiten keine Werte', () => {
+    expect(weeklySetsByMuscle(mini, [], '2026-12-04')).toEqual([]);
   });
 });
