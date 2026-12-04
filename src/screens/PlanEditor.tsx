@@ -7,9 +7,9 @@ import { go } from '../state/router';
 import { getState, savePlan, saveWorkout, useApp } from '../state/store';
 import { exById, uniqueId } from '../lib/planUtil';
 import { baseName, fmtKg, fmtRest, repRange } from '../lib/format';
-import { roundKg } from '../lib/progression';
-import type { Exercise, Plan, PlanItem, Workout } from '../types';
-import { C } from '../theme';
+import { jumpHint, roundKg } from '../lib/progression';
+import type { Exercise, Plan, PlanItem, Session, Workout } from '../types';
+import { C, TONE } from '../theme';
 
 /* ---------- Bausteine ---------- */
 
@@ -171,8 +171,9 @@ export function PlanList() {
 
 /* ---------- Einheit bearbeiten ---------- */
 
-function ItemCard({ it, i, w, plan, onChange, onMove, onRemove }: { it: PlanItem; i: number; w: Workout; plan: Plan; onChange: (p: Partial<PlanItem>) => void; onMove: (d: number) => void; onRemove: () => void }) {
+function ItemCard({ it, i, w, plan, sessions, onChange, onMove, onRemove }: { it: PlanItem; i: number; w: Workout; plan: Plan; sessions: Session[]; onChange: (p: Partial<PlanItem>) => void; onMove: (d: number) => void; onRemove: () => void }) {
   const ex = exById(plan, it.exerciseId);
+  const jump = jumpHint(it, ex, sessions);
   const isLast = i === w.items.length - 1;
   const restless = it.supersetWithNext && !isLast;
   const step = ex.stepKg || 2.5;
@@ -203,6 +204,16 @@ function ItemCard({ it, i, w, plan, onChange, onMove, onRemove }: { it: PlanItem
       <Step first label="Sätze" value={String(it.sets)} onDec={() => onChange({ sets: Math.max(1, it.sets - 1) })} onInc={() => onChange({ sets: Math.min(10, it.sets + 1) })} />
       <Step label="Wdh. min" value={String(it.repMin)} onDec={() => onChange({ repMin: Math.max(1, it.repMin - 1) })} onInc={() => onChange({ repMin: it.repMin + 1, repMax: Math.max(it.repMax, it.repMin + 1) })} />
       <Step label="Wdh. max" value={String(it.repMax)} onDec={() => onChange({ repMax: Math.max(1, it.repMax - 1), repMin: Math.min(it.repMin, Math.max(1, it.repMax - 1)) })} onInc={() => onChange({ repMax: it.repMax + 1 })} />
+      {jump && (
+        <div className="set" style={{ ...sep, padding: '10px 4px' }}>
+          <span style={{ fontSize: 12, fontWeight: 600, color: C.down, lineHeight: 1.35 }}>
+            Schritt {fmtKg(ex.stepKg)} kg = {jump.pct} % mehr Gewicht. Ein breiterer Bereich fängt den Sprung auf.
+          </span>
+          <button className="chip a" aria-label={`Bereich ${jump.repMin}–${jump.repMax} Wdh. übernehmen`} onClick={() => onChange({ repMax: jump.repMax })} style={{ ...TONE.down, flexShrink: 0 }}>
+            {jump.repMin}–{jump.repMax} Wdh.
+          </button>
+        </div>
+      )}
       {restless ? (
         <div className="set" style={sep}>
           <span style={{ fontSize: 15, fontWeight: 600 }}>Pause</span>
@@ -267,7 +278,7 @@ export function ExercisePicker({ onPick, onClose, exclude }: { onPick: (id: stri
 }
 
 export function WorkoutEdit({ id }: { id: string }) {
-  const { plan } = useApp();
+  const { plan, sessions } = useApp();
   const [picker, setPicker] = useState(false);
   const [confirmNode, ask] = useConfirm();
   const w = plan.workouts.find((x) => x.id === id);
@@ -365,6 +376,7 @@ export function WorkoutEdit({ id }: { id: string }) {
               i={i}
               w={w}
               plan={plan}
+              sessions={sessions}
               onChange={(p) => setItem(i, p)}
               onMove={(d) => moveItem(i, d)}
               onRemove={() => save({ items: w.items.filter((_, j) => j !== i) })}

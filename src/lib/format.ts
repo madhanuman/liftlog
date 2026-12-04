@@ -172,6 +172,12 @@ export function recommendationText(rec: Recommendation, item: PlanItem, ex: Pick
   if (rec.reason === 'fatigue') {
     return { chip, text: `${last}. Ein schwacher Satz ist okay, nochmals ${unit(rec.lastKg)}.` };
   }
+  if (rec.reason === 'new-weight') {
+    return { chip, text: `${last}. Erstes Mal mit diesem Gewicht, knapp unter ${item.repMin} Wdh. ist okay. Nochmals ${unit(rec.lastKg)}.` };
+  }
+  if (rec.reason === 'progress') {
+    return { chip, text: `${last}. Mehr Wdh. als davor, darum nochmals ${unit(rec.lastKg)}.` };
+  }
   const slack = item.sets >= 2 ? ' (1 Wdh. darf fehlen)' : '';
   return {
     chip,

@@ -41,13 +41,21 @@ Pro Übung mit Wdh.-Bereich `repMin–repMax` und `sets` Sätzen. Bewertet wird 
 
 ```
 m = kleinste Wdh., k = Anzahl Sätze, Σ = Summe über die geplanten Sätze von min(Wdh., repMax)
+«mehr Wdh.» = gleiches Gewicht wie die Einheit davor und höhere Summe der Wdh. (gleiche Anzahl Sätze verglichen)
 Satz 1 < repMin                                        → ↓ reduzieren   (Gewicht − stepKg)
+  … ausser Satz 1 >= repMin − 2 und
+      erste Einheit nach einer Steigerung              → → halten       («Erstes Mal mit diesem Gewicht …»)
+      oder mehr Wdh. als davor                         → → halten       («Mehr Wdh. als davor …»)
 k >= sets && Σ >= sets × repMax − 1  (1 Satz: ohne −1) → ↑ steigern     (Gewicht + stepKg, Ziel-Wdh. = repMin)
 m < repMin und die Einheit davor (gleiches Gewicht) auch → ↓ reduzieren
+  … ausser mehr Wdh. als davor                         → → halten
 m < repMin zum ersten Mal                              → → halten       («ein schwacher Satz ist okay»)
 sonst                                                  → → halten       (gleiches Gewicht, Ziel: pro Satz +1 Wdh. bis repMax)
 ```
 
+So wird Fortschritt nie mit ↓ bestraft, und grosse Sprünge (z.B. 5 → 6.25 kg = +25 %) pendeln nicht hin und her.
+
+- **Grosser Sprung:** Ist `stepKg` 15 % oder mehr des aktuellen Gewichts (letzte Einheit, sonst `startKg`), zeigt der Plan-Editor bei der Übung einen Hinweis mit einem breiteren Bereich (grob 2.5 % Last pro Wdh., z.B. 10–20 statt 10–15), per Tipp übernehmbar.
 - **Stillstand:** 3 Einheiten mit gleichem Gewicht, ohne dass die neueren die älteste übertreffen (Summe Wdh.) → Chip «→ Stillstand» mit Tipp (10 % leichter neu aufbauen oder Übung ersetzen).
 - Im Training sind die Werte vorausgefüllt: Gewicht = empfohlenes Gewicht, Wdh. = Ziel pro Satz. Der Nutzer bestätigt nur noch oder passt mit ± an.
 - Die Empfehlung ist sichtbar als Chip: Lime **↑**, neutral **→**, Orange **↓**, dazu ein Satz Erklärung (z.B. «Letztes Mal 10 · 9 · 8. Schaffst du 3 × 10 (1 Wdh. darf fehlen), gehst du nächstes Mal auf 30 kg.»).

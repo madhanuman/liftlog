@@ -51,6 +51,17 @@ describe('Format', () => {
     expect(stall.chip).toEqual({ label: '→ Stillstand', tone: 'hold' });
     expect(stall.text).toBe('Letztes Mal 9 · 8 · 8. Seit 3 Einheiten 28.5 kg ohne Plus. Tipp: 10 % leichter neu aufbauen oder Übung ersetzen.');
   });
+  it('Texte, wenn es trotz zu wenig Wdh. vorwärts geht', () => {
+    const item: PlanItem = { exerciseId: 'k', sets: 3, repMin: 10, repMax: 15, startKg: 5, restSec: null, supersetWithNext: false, optional: false };
+    const ex = { stepKg: 1.25, bodyweight: false };
+    const perf = (kg: number, ...reps: number[]) => ({ date: 'd', sessionId: Math.random().toString(), sets: reps.map((r) => ({ kg, reps: r })) });
+    expect(recommendationText(recommend(item, ex, [perf(6.25, 9, 8, 8), perf(5, 15, 15, 15)]), item, ex).text).toBe(
+      'Letztes Mal 9 · 8 · 8. Erstes Mal mit diesem Gewicht, knapp unter 10 Wdh. ist okay. Nochmals 6.25 kg.',
+    );
+    expect(recommendationText(recommend(item, ex, [perf(6.25, 11, 10, 9), perf(6.25, 10, 9, 8)]), item, ex).text).toBe(
+      'Letztes Mal 11 · 10 · 9. Mehr Wdh. als davor, darum nochmals 6.25 kg.',
+    );
+  });
   it('Neue Übung ohne Werte', () => {
     const item: PlanItem = { exerciseId: 'x', sets: 3, repMin: 6, repMax: 8, startKg: null, restSec: null, supersetWithNext: false, optional: false };
     expect(recommendationText(recommend(item, { stepKg: 2.5, bodyweight: false }, null), item, { stepKg: 2.5, bodyweight: false }).text).toBe('Noch keine Werte. Startgewicht wählen, Ziel 3 × 6.');

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assess, evaluate, lastPerformance, recentPerformances, recommend, recommendFor, stallCount, summarize, workingKg } from './progression';
+import { assess, evaluate, jumpHint, lastPerformance, recentPerformances, recommend, recommendFor, stallCount, summarize, workingKg } from './progression';
 import type { PlanItem, Session } from '../types';
 
 const item = (p: Partial<PlanItem> = {}): PlanItem => ({
@@ -19,6 +19,28 @@ describe('evaluate (Double Progression)', () => {
   it('zweimal in Folge beim gleichen Gewicht unter repMin: reduzieren', () => {
     const prev = { sets: sets(28.5, 10, 9, 7), range: item() };
     expect(assess(sets(28.5, 10, 8, 7), item(), prev)).toEqual({ trend: 'down', reason: 'twice' });
+  });
+  it('zweimal unter repMin, aber mehr Wdh. als davor: halten statt reduzieren', () => {
+    const range = item({ repMin: 10, repMax: 15 });
+    const prev = { sets: sets(6.25, 10, 9, 8), range };
+    expect(assess(sets(6.25, 11, 10, 9), range, prev)).toEqual({ trend: 'hold', reason: 'progress' });
+  });
+  it('erste Einheit nach einer Steigerung: Satz 1 knapp unter repMin hält', () => {
+    const range = item({ repMin: 10, repMax: 15 });
+    const prev = { sets: sets(5, 15, 15, 14), range };
+    expect(assess(sets(6.25, 9, 8, 8), range, prev)).toEqual({ trend: 'hold', reason: 'new-weight' });
+    expect(assess(sets(6.25, 8, 8, 7), range, prev)).toEqual({ trend: 'hold', reason: 'new-weight' });
+  });
+  it('nach einer Steigerung deutlich unter repMin: trotzdem reduzieren', () => {
+    const range = item({ repMin: 10, repMax: 15 });
+    const prev = { sets: sets(5, 15, 15, 14), range };
+    expect(assess(sets(6.25, 7, 7, 6), range, prev)).toEqual({ trend: 'down', reason: 'first-set' });
+  });
+  it('Satz 1 knapp unter repMin beim gleichen Gewicht: halten nur mit Fortschritt', () => {
+    const range = item({ repMin: 10, repMax: 15 });
+    const prev = { sets: sets(6.25, 9, 8, 8), range };
+    expect(assess(sets(6.25, 9, 9, 8), range, prev)).toEqual({ trend: 'hold', reason: 'progress' });
+    expect(assess(sets(6.25, 9, 8, 8), range, prev)).toEqual({ trend: 'down', reason: 'first-set' });
   });
   it('anderes Gewicht davor zählt nicht als «zweimal»', () => {
     const prev = { sets: sets(27, 10, 9, 7), range: item() };
@@ -193,5 +215,24 @@ describe('recentPerformances / recommendFor', () => {
     expect(r.trend).toBe('down');
     expect(r.reason).toBe('twice');
     expect(r.kg).toBe(27);
+  });
+});
+
+describe('jumpHint (grosser Gewichtssprung)', () => {
+  const seit = item({ exerciseId: 'kabel-seitheben', repMin: 10, repMax: 15, startKg: 5 });
+  const at = (kg: number): Session => ({ id: 'a', date: '2026-12-01', workoutId: 'w', entries: [{ exerciseId: 'kabel-seitheben', sets: sets(kg, 12, 11, 10) }] });
+  it('Schritt 1.25 kg bei 5 kg (25 %): Bereich 10–20 vorschlagen', () => {
+    expect(jumpHint(seit, { id: 'kabel-seitheben', stepKg: 1.25 }, [])).toEqual({ pct: 25, repMin: 10, repMax: 20 });
+  });
+  it('nimmt das Gewicht der letzten Einheit statt des Startgewichts', () => {
+    expect(jumpHint(seit, { id: 'kabel-seitheben', stepKg: 1.25 }, [at(10)])).toBeNull(); // 12.5 %
+    expect(jumpHint(seit, { id: 'kabel-seitheben', stepKg: 1.25 }, [at(7.5)])).toEqual({ pct: 17, repMin: 10, repMax: 17 });
+  });
+  it('kleiner Sprung oder schon breiter Bereich: kein Hinweis', () => {
+    expect(jumpHint(item(), { id: 'latzug', stepKg: 1.5 }, [])).toBeNull(); // 5 %
+    expect(jumpHint({ ...seit, repMax: 20 }, { id: 'kabel-seitheben', stepKg: 1.25 }, [])).toBeNull();
+  });
+  it('ohne Gewicht (Körpergewicht, kein Start) kein Hinweis', () => {
+    expect(jumpHint({ ...seit, startKg: null }, { id: 'kabel-seitheben', stepKg: 2.5 }, [])).toBeNull();
   });
 });

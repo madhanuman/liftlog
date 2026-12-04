@@ -3,8 +3,15 @@ import { sortSessionsDesc } from './sessions';
 
 export type Trend = 'up' | 'hold' | 'down' | 'new';
 
-/** Warum ↓ (oder trotz schwachem Satz →). */
-export type Reason = 'first-set' | 'twice' | 'fatigue';
+/**
+ * Warum ↓ oder warum trotz zu wenig Wdh. →:
+ * first-set / twice = ↓; fatigue = ein schwacher Satz; new-weight = erste Einheit nach einer Steigerung;
+ * progress = unter repMin, aber mehr Wdh. als davor.
+ */
+export type Reason = 'first-set' | 'twice' | 'fatigue' | 'new-weight' | 'progress';
+
+/** So viele Wdh. darf Satz 1 unter repMin liegen, ohne dass ↓ kommt (nach Steigerung oder mit Fortschritt). */
+export const FIRST_SET_TOLERANCE = 2;
 
 export interface LastPerformance {
   date: string;
@@ -56,23 +63,42 @@ export interface Assessment {
 
 /**
  * Bewertung einer Einheit (Double Progression).
- * ↓ nur, wenn Satz 1 unter repMin liegt oder zweimal in Folge (gleiches Gewicht) ein Satz darunter.
  * ↑ wenn alle geplanten Sätze repMax erreichen; ab 2 Sätzen darf insgesamt 1 Wdh. fehlen.
- * `prev` = die Einheit davor (für «zweimal in Folge»).
+ * ↓ wenn Satz 1 unter repMin liegt oder zweimal in Folge (gleiches Gewicht) ein Satz darunter.
+ * Kein ↓, solange es vorwärts geht: mehr Wdh. als davor beim gleichen Gewicht, oder erste Einheit
+ * nach einer Steigerung, beides nur mit Satz 1 höchstens FIRST_SET_TOLERANCE unter repMin.
+ * `prev` = die Einheit davor.
  */
 export function assess(sets: SetLog[], range: Range, prev?: { sets: SetLog[]; range: Range } | null): Assessment | null {
   if (!sets.length) return null;
   const reps = sets.map((s) => s.reps);
-  if (reps[0] < range.repMin) return { trend: 'down', reason: 'first-set' };
+  const kg = workingKg(sets);
+  const before = prev?.sets.length ? prev : null;
+  const sameKg = !!before && workingKg(before.sets) === kg;
+  const increased = !!before && (kg ?? 0) > (workingKg(before.sets) ?? 0);
+  const improved = sameKg && repSum(sets, range.sets, before.sets.length) > repSum(before.sets, range.sets, sets.length);
+  if (reps[0] < range.repMin) {
+    if (reps[0] >= range.repMin - FIRST_SET_TOLERANCE) {
+      if (increased) return { trend: 'hold', reason: 'new-weight' };
+      if (improved) return { trend: 'hold', reason: 'progress' };
+    }
+    return { trend: 'down', reason: 'first-set' };
+  }
   const capped = reps.slice(0, Math.max(range.sets, 1)).reduce((n, r) => n + Math.min(r, range.repMax), 0);
   const slack = range.sets >= 2 ? 1 : 0;
   if (sets.length >= range.sets && capped >= range.sets * range.repMax - slack) return { trend: 'up', reason: null };
   if (Math.min(...reps) < range.repMin) {
-    const prevBelow =
-      !!prev?.sets.length && workingKg(prev.sets) === workingKg(sets) && Math.min(...prev.sets.map((s) => s.reps)) < prev.range.repMin;
-    return prevBelow ? { trend: 'down', reason: 'twice' } : { trend: 'hold', reason: 'fatigue' };
+    const prevBelow = sameKg && Math.min(...before.sets.map((s) => s.reps)) < before.range.repMin;
+    if (!prevBelow) return { trend: 'hold', reason: 'fatigue' };
+    return improved ? { trend: 'hold', reason: 'progress' } : { trend: 'down', reason: 'twice' };
   }
   return { trend: 'hold', reason: null };
+}
+
+/** Summe der Wdh. der ersten Sätze (höchstens so viele wie geplant und wie beide Einheiten haben). */
+function repSum(sets: SetLog[], planned: number, otherCount: number): number {
+  const n = Math.max(1, Math.min(planned, sets.length, otherCount));
+  return sets.slice(0, n).reduce((a, s) => a + s.reps, 0);
 }
 
 /** Nur der Trend (z.B. für Listen). */
@@ -155,6 +181,27 @@ export function recommend(
 /** Empfehlung direkt aus dem Verlauf. */
 export function recommendFor(item: PlanItem, exercise: Pick<Exercise, 'id' | 'stepKg' | 'bodyweight'>, sessions: Session[], excludeSessionId?: string): Recommendation {
   return recommend(item, exercise, recentPerformances(sessions, exercise.id, STALL_SESSIONS, excludeSessionId));
+}
+
+/** Ab diesem Sprung (in % des Arbeitsgewichts) ist ein enger Wdh.-Bereich kaum zu halten. */
+export const BIG_JUMP_PCT = 15;
+
+/**
+ * Hinweis für den Plan-Editor: Sprung in % des aktuellen Gewichts (letzte Einheit, sonst Startgewicht)
+ * und ein Bereich, der ihn auffängt (grob 2.5 % Last pro Wdh.). null = Sprung klein oder Bereich breit genug.
+ */
+export function jumpHint(
+  item: Pick<PlanItem, 'repMin' | 'repMax' | 'startKg'>,
+  exercise: Pick<Exercise, 'id' | 'stepKg'>,
+  sessions: Session[],
+): { pct: number; repMin: number; repMax: number } | null {
+  const last = lastPerformance(sessions, exercise.id);
+  const kg = (last && workingKg(last.sets)) || item.startKg;
+  if (!kg || kg <= 0 || exercise.stepKg <= 0) return null;
+  const pct = Math.round((exercise.stepKg / kg) * 100);
+  if (pct < BIG_JUMP_PCT) return null;
+  const repMax = item.repMin + Math.ceil(pct / 2.5);
+  return repMax > item.repMax ? { pct, repMin: item.repMin, repMax } : null;
 }
 
 export interface TrendSummary {
