@@ -27,3 +27,4 @@ Lies zuerst `SPEC.md`. Dort stehen Funktionen, Datenmodell, Progressionslogik, B
 - `npm run dev`: Dev-Server (`--host` fürs Testen auf dem iPhone im gleichen WLAN)
 - `npm test`: Vitest
 - `npm run build`: Produktionsbuild, Deploy über `.github/workflows/deploy.yml` bei Push auf `main`
+- `npm run lint`: ESLint; `npm run e2e`: Playwright-Klicktest gegen den Build (beides läuft auch im Deploy)

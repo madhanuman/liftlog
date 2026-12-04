@@ -11,3 +11,6 @@ dev-dist/
 *.jpeg
 *.webp
 !public/icons/*.png
+# Playwright
+test-results/
+playwright-report/

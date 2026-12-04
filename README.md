@@ -24,5 +24,9 @@ Daten und Bilder liegen nicht in diesem Repo.
 npm install
 npm run dev      # Dev-Server, mit --host fürs iPhone im gleichen WLAN
 npm test         # Vitest
+npm run lint     # ESLint
 npm run build    # Produktionsbuild nach dist/
+npm run e2e      # Klicktest (Playwright) gegen den Build, vorher einmal: npx playwright install chromium
 ```
+
+Der Deploy (`.github/workflows/deploy.yml`) läuft nur weiter, wenn Lint, Tests, Build und Klicktest grün sind.
