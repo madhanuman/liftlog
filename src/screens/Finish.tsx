@@ -7,7 +7,8 @@ import { setCount, volume } from '../lib/sessions';
 import { recommendFor } from '../lib/progression';
 import { sessionRecords, type PersonalRecord } from '../lib/records';
 import { exById } from '../lib/planUtil';
-import { baseName, fmtDateLong, fmtDuration, fmtKg, shortName } from '../lib/format';
+import { baseName, fmtDateLong, fmtDateShort, fmtDuration, fmtKg, localDate, shortName } from '../lib/format';
+import { deloadActive } from '../lib/deload';
 import type { Change } from '../lib/active';
 import type { Plan } from '../types';
 import { C, TONE } from '../theme';
@@ -28,7 +29,7 @@ function recordLabel(x: PersonalRecord): string {
 }
 
 export function Finish() {
-  const { finish, sessions, plan } = useApp();
+  const { finish, sessions, plan, settings } = useApp();
   const session = finish ? sessions.find((s) => s.id === finish.sessionId) : null;
 
   useEffect(() => {
@@ -108,7 +109,16 @@ export function Finish() {
             </div>
           )}
 
-          {next.length > 0 && (
+          {session.deload ? (
+            <div className="g" style={{ borderRadius: 26, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <span style={{ fontSize: 15, fontWeight: 700 }}>Leichte Woche</span>
+              <span style={{ fontSize: 13, fontWeight: 500, color: C.text2, lineHeight: 1.4 }}>
+                {settings.deloadUntil && deloadActive(settings, localDate())
+                  ? `Bis ${fmtDateShort(settings.deloadUntil)} bleibt es leicht. Danach geht es mit den gewohnten Gewichten weiter.`
+                  : 'Ab der nächsten Einheit gelten wieder die vollen Sätze und die gewohnten Gewichte.'}
+              </span>
+            </div>
+          ) : next.length > 0 && (
             <div className="g" style={{ borderRadius: 26, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 10 }}>
               <span style={{ fontSize: 15, fontWeight: 700 }}>Nächstes Mal</span>
               {shown.map((x) => (

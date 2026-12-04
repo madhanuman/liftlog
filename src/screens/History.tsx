@@ -11,6 +11,7 @@ import type { Session } from '../types';
 import { C, TONE } from '../theme';
 
 function sessionTrend(s: Session): { label: string; style: CSSProperties } {
+  if (s.deload) return { label: 'Leicht', style: TONE.hold };
   let up = 0;
   let down = 0;
   for (const e of s.entries) {

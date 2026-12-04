@@ -70,10 +70,12 @@ export interface StrengthPoint extends SeriesPoint {
 /**
  * Kraftverlauf pro Einheit (älteste zuerst): bester Satz nach geschätztem 1RM.
  * So zeigt das Diagramm auch Fortschritt, wenn nur die Wdh. steigen (Double Progression).
+ * Die leichte Woche fehlt bewusst (bewusst unter dem Limit trainiert).
  */
 export function strengthSeries(sessions: Session[], exerciseId: string, limit = 8): StrengthPoint[] {
   const out: StrengthPoint[] = [];
   for (const s of sortSessionsDesc(sessions)) {
+    if (s.deload) continue;
     const e = s.entries.find((x) => x.exerciseId === exerciseId && x.sets.length);
     if (!e) continue;
     let best: StrengthPoint | null = null;

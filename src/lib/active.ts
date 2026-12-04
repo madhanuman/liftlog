@@ -1,5 +1,5 @@
 import type { Entry, Exercise, Plan, PlanItem, Session, SetLog, Workout } from '../types';
-import { recommendFor, type Trend } from './progression';
+import { deloadSets, recommendFor, type RecOptions, type Trend } from './progression';
 
 export type ItemStatus = 'todo' | 'done' | 'skipped';
 
@@ -42,25 +42,29 @@ export interface ActiveSession {
   rest: RestState | null;
   slotCount: number;
   seq: number;
+  /** leichte Woche: halbe Sätze, nie schwerer als zuletzt */
+  deload?: boolean;
 }
 
-/** `today` = Datum der Einheit (für den Wiedereinstieg nach langer Pause). */
-export function buildTargets(item: PlanItem, ex: Exercise, sessions: Session[], today?: string): { targets: SetLog[]; trend: Trend } {
-  const rec = recommendFor(item, ex, sessions, { today });
+/** `opts.today` = Datum der Einheit (Wiedereinstieg nach langer Pause), `opts.deload` = leichte Woche. */
+export function buildTargets(item: PlanItem, ex: Exercise, sessions: Session[], opts: RecOptions = {}): { targets: SetLog[]; trend: Trend } {
+  const rec = recommendFor(item, ex, sessions, opts);
   return { targets: rec.targets.map((reps) => ({ kg: rec.kg, reps })), trend: rec.trend };
 }
 
-export function startSession(workout: Workout, plan: Plan, sessions: Session[], now: number, date: string): ActiveSession {
+export function startSession(workout: Workout, plan: Plan, sessions: Session[], now: number, date: string, opts: { deload?: boolean } = {}): ActiveSession {
   const keyOf = (i: number) => `k${i}`;
+  const deload = !!opts.deload;
   const items: ActiveItem[] = workout.items.map((it, i) => {
     const ex = plan.exercises.find((e) => e.id === it.exerciseId) ?? fallbackExercise(it.exerciseId);
-    const { targets, trend } = buildTargets(it, ex, sessions, date);
+    const sets = deload ? deloadSets(it.sets) : it.sets;
+    const { targets, trend } = buildTargets(it, ex, sessions, { today: date, deload });
     return {
       key: keyOf(i),
       exerciseId: it.exerciseId,
       slot: i,
       planExerciseId: it.exerciseId,
-      sets: it.sets,
+      sets,
       repMin: it.repMin,
       repMax: it.repMax,
       restSec: it.restSec,
@@ -69,7 +73,7 @@ export function startSession(workout: Workout, plan: Plan, sessions: Session[], 
       pairKey: it.supersetWithNext && i + 1 < workout.items.length ? keyOf(i + 1) : null,
       status: 'todo',
       logged: [],
-      targets,
+      targets: targets.slice(0, sets),
       trend,
     };
   });
@@ -84,6 +88,7 @@ export function startSession(workout: Workout, plan: Plan, sessions: Session[], 
     rest: null,
     slotCount: workout.items.length,
     seq: workout.items.length,
+    ...(deload ? { deload } : {}),
   };
 }
 
@@ -223,7 +228,8 @@ export function replaceItem(s: ActiveSession, key: string, ex: Exercise, session
     supersetWithNext: false,
     optional: old.optional,
   };
-  const { targets, trend } = buildTargets(planLike, ex, sessions, s.date);
+  // Sätze sind in der leichten Woche schon halbiert: hier nur noch Gewicht und Ziel anpassen
+  const { targets, trend } = buildTargets(planLike, ex, sessions, { today: s.date, deload: s.deload });
   const fresh: ActiveItem = {
     ...old,
     exerciseId: ex.id,
@@ -295,6 +301,7 @@ export function toSession(s: ActiveSession, now: number): Session {
     plannedCount: s.slotCount,
     entries,
     updatedAt: new Date(now).toISOString(),
+    ...(s.deload ? { deload: true } : {}),
   };
 }
 

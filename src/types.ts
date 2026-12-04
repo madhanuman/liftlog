@@ -75,6 +75,8 @@ export interface Session {
   plannedCount?: number;
   entries: Entry[];
   updatedAt?: string;
+  /** Einheit der leichten Woche (halbe Sätze, zählt nicht für die Progression) */
+  deload?: boolean;
 }
 
 export interface Settings {
@@ -89,6 +91,10 @@ export interface Settings {
   repo: string;
   /** Session-ID, nach der die optionale Einheit übersprungen wurde */
   cycleSkipAfter?: string | null;
+  /** Leichte Woche bis und mit diesem Tag (YYYY-MM-DD) */
+  deloadUntil?: string | null;
+  /** Leichte Woche erst ab diesem Tag wieder vorschlagen («Später») */
+  deloadSnoozeUntil?: string | null;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -101,6 +107,8 @@ export const DEFAULT_SETTINGS: Settings = {
   defaultStepKg: 2.5,
   repo: 'madhanuman/liftlog-data',
   cycleSkipAfter: null,
+  deloadUntil: null,
+  deloadSnoozeUntil: null,
 };
 
 export interface BackupFile {

@@ -13,6 +13,7 @@ import {
   skipItem, startRest, startSession, toggleRestPause, toSession, type ActiveSession, type Change,
 } from '../lib/active';
 import { lastCycleSession } from '../lib/sessions';
+import { deloadActive, endDeloadPatch, snoozeDeloadPatch, startDeloadPatch } from '../lib/deload';
 import { keepAwake } from '../lib/wakelock';
 import { setSoundInSilent } from '../lib/sound';
 
@@ -206,7 +207,7 @@ export async function saveWorkout(w: Workout): Promise<void> {
 }
 
 /** Gerätebezogene Schalter: werden gespeichert und beim nächsten Backup mitgenommen, lösen aber keinen eigenen Commit aus. */
-const QUIET_SETTINGS: (keyof Settings)[] = ['sound', 'autoRest', 'keepAwake', 'soundInSilent'];
+const QUIET_SETTINGS: (keyof Settings)[] = ['sound', 'autoRest', 'keepAwake', 'soundInSilent', 'deloadUntil', 'deloadSnoozeUntil'];
 
 export async function updateSettings(patch: Partial<Settings>): Promise<void> {
   const settings = { ...state.settings, ...patch };
@@ -216,6 +217,20 @@ export async function updateSettings(patch: Partial<Settings>): Promise<void> {
   if (patch.soundInSilent != null) setSoundInSilent(patch.soundInSilent);
   if ((Object.keys(patch) as (keyof Settings)[]).every((k) => QUIET_SETTINGS.includes(k))) return;
   await touch();
+}
+
+/* ---------- Leichte Woche ---------- */
+
+export async function startDeload(): Promise<void> {
+  await updateSettings(startDeloadPatch(localDate()));
+}
+
+export async function snoozeDeload(): Promise<void> {
+  await updateSettings(snoozeDeloadPatch(localDate()));
+}
+
+export async function endDeload(): Promise<void> {
+  await updateSettings(endDeloadPatch(localDate()));
 }
 
 export async function skipOptionalInCycle(): Promise<void> {
@@ -235,7 +250,8 @@ export async function startWorkout(workoutId: string): Promise<void> {
   const w = state.plan.workouts.find((x) => x.id === workoutId);
   if (!w) return;
   const now = Date.now();
-  await setActive(startSession(w, state.plan, state.sessions, now, localDate(new Date(now))));
+  const date = localDate(new Date(now));
+  await setActive(startSession(w, state.plan, state.sessions, now, date, { deload: deloadActive(state.settings, date) }));
   if (state.settings.keepAwake) void keepAwake(true);
 }
 

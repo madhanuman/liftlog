@@ -46,6 +46,28 @@ describe('startSession nach langer Pause', () => {
   });
 });
 
+describe('startSession in der leichten Woche', () => {
+  const light = () => startSession(w('torso-a'), plan, history, 0, '2026-12-03', { deload: true });
+  it('halbe Sätze, nie schwerer als zuletzt, Ziel repMin', () => {
+    const s = light();
+    expect(s.deload).toBe(true);
+    expect(s.items.map((x) => x.sets)).toEqual([2, 2, 2, 2, 2, 2]);
+    expect(s.items[1].targets).toEqual([{ kg: 28.5, reps: 8 }, { kg: 28.5, reps: 8 }]);
+    expect(s.items[2].targets).toEqual([{ kg: 62.5, reps: 8 }, { kg: 62.5, reps: 8 }]);
+    expect(s.items[3].targets).toEqual([{ kg: 90, reps: 8 }, { kg: 90, reps: 8 }]);
+  });
+  it('die Einheit merkt sich die leichte Woche', () => {
+    expect(toSession(doSet(light(), 8).session, 1000).deload).toBe(true);
+    expect(toSession(doSet(startSession(w('torso-a'), plan, history, 0, '2026-12-03'), 8).session, 1000).deload).toBeUndefined();
+  });
+  it('Ersetzen halbiert die Sätze nicht nochmals', () => {
+    const s = light();
+    const r = replaceItem(s, s.items[2].key, ex('iso-lateral-druecken'), history);
+    expect(r.items[2].sets).toBe(2);
+    expect(r.items[2].targets).toEqual([{ kg: 60, reps: 8 }, { kg: 60, reps: 8 }]);
+  });
+});
+
 describe('Ablauf mit Pausen und Supersatz', () => {
   it('normale Übung: Pause = restSec, nach dem letzten Satz zur nächsten Übung', () => {
     let s = startSession(w('torso-a'), plan, [], 0, 'd');

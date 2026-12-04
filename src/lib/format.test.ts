@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fmtClock, fmtDateLong, fmtDateRel, fmtKg, fmtTime, fmtTimer, parseKg, recommendationText, shortName, splitName } from './format';
+import { addDays, daysBetween, fmtClock, fmtDateLong, fmtDateRel, fmtKg, fmtTime, fmtTimer, parseKg, recommendationText, shortName, splitName } from './format';
 import { recommend, recommendFor } from './progression';
 import type { PlanItem } from '../types';
 
@@ -74,6 +74,22 @@ describe('Format', () => {
     expect(recommendationText(recommendFor(small, smallEx, sess(5, [12, 11, 10]), { today: '2026-11-19' }), small, smallEx).text).toBe(
       'Letztes Training vor 18 Tagen. Zum Wiedereinstieg nochmals 5 kg, Ziel 3 × 10.',
     );
+  });
+  it('Tage zwischen zwei Daten, Datum plus Tage (auch über Sommerzeit und Jahreswechsel)', () => {
+    expect(daysBetween('2026-12-01', '2026-12-04')).toBe(3);
+    expect(daysBetween('2026-03-28', '2026-03-30')).toBe(2);
+    expect(addDays('2026-12-28', 6)).toBe('2027-01-03');
+    expect(addDays('2026-03-28', 1)).toBe('2026-03-29');
+  });
+  it('Text in der leichten Woche', () => {
+    const item: PlanItem = { exerciseId: 'b', sets: 2, repMin: 6, repMax: 8, startKg: 60, restSec: 180, supersetWithNext: false, optional: false };
+    const ex = { id: 'b', stepKg: 2.5, bodyweight: false };
+    const sess = [{ id: 'a', date: '2026-11-01', workoutId: 'w', entries: [{ exerciseId: 'b', sets: [8, 8, 8].map((r) => ({ kg: 60, reps: r })) }] }];
+    const t = recommendationText(recommendFor(item, ex, sess, { deload: true }), item, ex);
+    expect(t.chip).toEqual({ label: 'Leichte Woche', tone: 'hold' });
+    expect(t.text).toBe('Heute 2 Sätze mit 60 kg, je 6 Wdh., nicht bis ans Limit.');
+    const one = { ...item, sets: 1 };
+    expect(recommendationText(recommendFor(one, ex, sess, { deload: true }), one, ex).text).toBe('Heute 1 Satz mit 60 kg, je 6 Wdh., nicht bis ans Limit.');
   });
   it('Neue Übung ohne Werte', () => {
     const item: PlanItem = { exerciseId: 'x', sets: 3, repMin: 6, repMax: 8, startKg: null, restSec: null, supersetWithNext: false, optional: false };

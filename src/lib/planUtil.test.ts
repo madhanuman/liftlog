@@ -7,6 +7,9 @@ describe('Plan-Helfer', () => {
   it('Torso A dauert ca. 55 Min (wie im Design)', () => {
     expect(estimateMinutes(plan.workouts[0], 120)).toBe(55);
   });
+  it('in der leichten Woche (halbe Sätze) kürzer', () => {
+    expect(estimateMinutes(plan.workouts[0], 120, true)).toBe(40);
+  });
   it('Zusammenfassung für Torso A aus dem Seed', () => {
     expect(workoutSummary(plan, plan.workouts[0], seedSessions(plan))).toEqual({ up: 0, down: 1, hold: 2, fresh: 3, comeback: 0 });
   });

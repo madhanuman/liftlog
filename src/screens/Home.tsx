@@ -4,15 +4,24 @@ import { Icon, PlayIcon } from '../components/Icon';
 import { Img } from '../components/Img';
 import { useGreetingImage } from '../data/greetings';
 import { go } from '../state/router';
-import { discardWorkout, skipOptionalInCycle, startWorkout, useApp } from '../state/store';
+import { discardWorkout, endDeload, skipOptionalInCycle, snoozeDeload, startDeload, startWorkout, useApp } from '../state/store';
 import { nextWorkoutId, plannedCount, doneEntries, sessionsThisWeek, sortSessionsDesc } from '../lib/sessions';
-import { estimateMinutes, workoutSummary } from '../lib/planUtil';
-import { fmtClock, fmtDateRel, localDate } from '../lib/format';
-import { daysSinceTraining } from '../lib/progression';
+import { estimateMinutes, exById, workoutSummary } from '../lib/planUtil';
+import { fmtClock, fmtDateRel, fmtDateShort, localDate, shortName } from '../lib/format';
+import { daysSinceTraining, STALL_SESSIONS } from '../lib/progression';
+import { deloadActive, deloadAdvice, type DeloadAdvice } from '../lib/deload';
 import { currentIndex } from '../lib/active';
 import { unlockAudio } from '../lib/sound';
-import type { Workout } from '../types';
+import type { Plan, Workout } from '../types';
 import { C, TONE } from '../theme';
+
+function adviceText(a: DeloadAdvice, plan: Plan): string {
+  const tail = 'Eine Woche mit halben Sätzen bei gleichem Gewicht';
+  if (a.reason === 'weeks') return `Seit ${a.weeks} Wochen trainierst du ohne Pause. ${tail} gibt Muskeln und Gelenken Zeit, sich zu erholen.`;
+  const names = a.exerciseIds.map((id) => shortName(exById(plan, id)));
+  const who = names.length > 3 ? `${names.slice(0, 2).join(', ')} und ${names.length - 2} weitere Übungen` : `${names.slice(0, -1).join(', ')} und ${names[names.length - 1]}`;
+  return `${who} stehen seit ${STALL_SESSIONS} Einheiten still. ${tail} bringt meist wieder Schwung.`;
+}
 
 export function Home() {
   const app = useApp();
@@ -29,6 +38,10 @@ export function Home() {
   const today = localDate(new Date(now));
   const summary = useMemo(() => (hero ? workoutSummary(plan, hero, sessions, today) : null), [plan, hero, sessions, today]);
   const gap = daysSinceTraining(sessions, today);
+  const deloadOn = deloadActive(settings, today);
+  const lightHero = active ? !!active.deload : deloadOn;
+  const training = !!active;
+  const advice = useMemo(() => (training ? null : deloadAdvice(plan, sessions, settings, today)), [training, plan, sessions, settings, today]);
   const cycle = plan.cycle.map((id) => plan.workouts.find((w) => w.id === id)).filter((w): w is Workout => !!w);
   const last = sortSessionsDesc(sessions)[0];
   const lastWorkout = last && plan.workouts.find((w) => w.id === last.workoutId);
@@ -56,11 +69,16 @@ export function Home() {
     setPicked(id === nextId ? null : id);
   };
 
+  const stopDeload = async () => {
+    const ok = await ask({ title: 'Leichte Woche beenden?', text: 'Ab der nächsten Einheit gelten wieder die vollen Sätze.', ok: 'Beenden' });
+    if (ok) await endDeload();
+  };
+
   const heroLabel = active ? 'Läuft gerade' : hero?.id === nextId ? 'Nächste Einheit im Zyklus' : 'Gewählte Einheit';
   const heroMeta = active
     ? `Übung ${Math.max(1, currentIndex(active) + 1)} von ${active.items.length} · ${fmtClock((now - active.startedAt) / 1000)}`
     : hero
-      ? `${hero.items.length} Übungen · ca. ${estimateMinutes(hero, settings.defaultRestSec)} Min`
+      ? `${hero.items.length} Übungen · ca. ${estimateMinutes(hero, settings.defaultRestSec, lightHero)} Min`
       : '';
 
   const week = sessionsThisWeek(sessions, new Date(now));
@@ -116,7 +134,11 @@ export function Home() {
                   {active ? 'Weiter' : 'Start'}
                 </button>
               </div>
-              {summary && summary.comeback > 0 ? (
+              {lightHero ? (
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  <span className="chip" style={TONE.hold}>Leichte Woche · halbe Sätze</span>
+                </div>
+              ) : summary && summary.comeback > 0 ? (
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                   <span className="chip" style={TONE.hold}>Wiedereinstieg nach {gap} Tagen · rund 10 % leichter</span>
                 </div>
@@ -132,6 +154,35 @@ export function Home() {
               )}
             </div>
           </Img>
+        )}
+
+        {!active && deloadOn && settings.deloadUntil && (
+          <div className="g" style={{ marginTop: 12, borderRadius: 24, padding: '12px 12px 12px 16px', display: 'flex', alignItems: 'center', gap: 12 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 2, flexGrow: 1, minWidth: 0 }}>
+              <span style={{ fontSize: 15, fontWeight: 700 }}>Leichte Woche</span>
+              <span style={{ fontSize: 13, fontWeight: 500, color: C.text2, lineHeight: 1.35 }}>Bis {fmtDateShort(settings.deloadUntil)}: halbe Sätze, gleiches Gewicht, nicht bis ans Limit.</span>
+            </div>
+            <button className="btn2" onClick={() => void stopDeload()} style={{ background: C.neutralBg, color: C.ink, flexShrink: 0 }}>
+              Beenden
+            </button>
+          </div>
+        )}
+
+        {!active && !deloadOn && advice && (
+          <div className="g" style={{ marginTop: 12, borderRadius: 24, padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <span style={{ fontSize: 15, fontWeight: 700 }}>Zeit für eine leichte Woche</span>
+              <span style={{ fontSize: 13, fontWeight: 500, color: C.text2, lineHeight: 1.4 }}>{adviceText(advice, plan)}</span>
+            </div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button className="btn2" onClick={() => void startDeload()} style={{ flexGrow: 1, justifyContent: 'center', background: C.ink, color: C.white }}>
+                Leichte Woche starten
+              </button>
+              <button className="btn2" onClick={() => void snoozeDeload()} style={{ justifyContent: 'center', background: C.neutralBg, color: C.ink }}>
+                Später
+              </button>
+            </div>
+          </div>
         )}
 
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', margin: '24px 0 12px' }}>

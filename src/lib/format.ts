@@ -28,6 +28,16 @@ export function parseDate(iso: string): Date {
   return new Date(y, m - 1, d);
 }
 
+/** Tage von `from` bis `to` (beide YYYY-MM-DD), auch über die Zeitumstellung. */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((parseDate(to).getTime() - parseDate(from).getTime()) / 86400000);
+}
+
+export function addDays(iso: string, n: number): string {
+  const d = parseDate(iso);
+  return localDate(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n));
+}
+
 function dayDiff(iso: string, today: Date): number {
   const a = parseDate(iso);
   const b = new Date(today.getFullYear(), today.getMonth(), today.getDate());
@@ -142,6 +152,13 @@ export function recommendationText(rec: Recommendation, item: PlanItem, ex: Pick
     return {
       chip: { label: 'Neu', tone: 'hold' },
       text: `Noch keine Werte. ${rec.kg ? `Start mit ${fmtKg(rec.kg)} kg` : ex.bodyweight ? 'Start mit Körpergewicht' : 'Startgewicht wählen'}, Ziel ${item.sets} × ${item.repMin}.`,
+    };
+  }
+  if (rec.reason === 'deload') {
+    const n = rec.targets.length;
+    return {
+      chip: { label: 'Leichte Woche', tone: 'hold' },
+      text: `Heute ${n} ${n === 1 ? 'Satz' : 'Sätze'} mit ${unit(rec.kg)}, je ${rec.targets[0] ?? item.repMin} Wdh., nicht bis ans Limit.`,
     };
   }
   if (rec.reason === 'comeback') {

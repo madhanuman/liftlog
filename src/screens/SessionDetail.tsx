@@ -7,7 +7,7 @@ import { exById } from '../lib/planUtil';
 import { baseName, fmtDateLong, fmtDuration, fmtKg, parseKg, repRange } from '../lib/format';
 import { setCount, volume } from '../lib/sessions';
 import type { Session, SetLog } from '../types';
-import { C } from '../theme';
+import { C, TONE } from '../theme';
 
 function NumInput({ value, onCommit, label, decimals }: { value: string; onCommit: (t: string) => void; label: string; decimals?: boolean }) {
   const [v, setV] = useState(value);
@@ -58,6 +58,13 @@ export function SessionDetail({ id }: { id: string }) {
           </span>
         </div>
         <h1 style={{ margin: '22px 0 14px', fontSize: 30, lineHeight: 1.12, fontWeight: 700, letterSpacing: -1 }}>{w?.name ?? s.workoutName ?? s.workoutId}</h1>
+        {s.deload && (
+          <div style={{ margin: '-4px 0 14px' }}>
+            <span className="chip" style={TONE.hold}>
+              Leichte Woche · zählt nicht für die Progression
+            </span>
+          </div>
+        )}
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
           {[

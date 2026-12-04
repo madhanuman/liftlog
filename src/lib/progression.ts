@@ -1,15 +1,15 @@
 import type { Exercise, PlanItem, Session, SetLog } from '../types';
 import { sortSessionsDesc } from './sessions';
-import { parseDate } from './format';
+import { daysBetween } from './format';
 
 export type Trend = 'up' | 'hold' | 'down' | 'new';
 
 /**
  * Warum ↓ oder warum trotz zu wenig Wdh. →:
  * first-set / twice = ↓; fatigue = ein schwacher Satz; new-weight = erste Einheit nach einer Steigerung;
- * progress = unter repMin, aber mehr Wdh. als davor.
+ * progress = unter repMin, aber mehr Wdh. als davor; comeback = nach langer Pause; deload = leichte Woche.
  */
-export type Reason = 'first-set' | 'twice' | 'fatigue' | 'new-weight' | 'progress' | 'comeback';
+export type Reason = 'first-set' | 'twice' | 'fatigue' | 'new-weight' | 'progress' | 'comeback' | 'deload';
 
 /** So viele Wdh. darf Satz 1 unter repMin liegen, ohne dass ↓ kommt (nach Steigerung oder mit Fortschritt). */
 export const FIRST_SET_TOLERANCE = 2;
@@ -22,6 +22,8 @@ export interface LastPerformance {
   plannedSets?: number;
   repMin?: number;
   repMax?: number;
+  /** vor der letzten Erholung (leichte Woche oder Pause), zählt nicht für den Stillstand */
+  beforeBreak?: boolean;
 }
 
 export interface Recommendation {
@@ -109,14 +111,35 @@ export function evaluate(sets: SetLog[], range: Range, prev?: { sets: SetLog[]; 
   return assess(sets, range, prev)?.trend ?? null;
 }
 
-/** Letzte Einheiten dieser Übung, neueste zuerst (unabhängig von der Einheit im Plan). */
+/** Liegen mehr als so viele Tage zwischen zwei Einheiten, war das eine Erholung (wie eine leichte Woche). */
+export const BREAK_DAYS = 7;
+
+/** Erholung zwischen zwei aufeinanderfolgenden Einheiten: die neuere gehört zur leichten Woche oder davor lag eine Pause. */
+export function isBreak(older: Pick<Session, 'date'>, newer: Pick<Session, 'date' | 'deload'>): boolean {
+  return !!newer.deload || daysBetween(older.date, newer.date) > BREAK_DAYS;
+}
+
+/** Leichte Woche: halbe Sätze, aufgerundet. */
+export function deloadSets(sets: number): number {
+  return Math.max(1, Math.ceil(sets / 2));
+}
+
+/**
+ * Letzte Einheiten dieser Übung, neueste zuerst (unabhängig von der Einheit im Plan).
+ * Einheiten der leichten Woche zählen nicht; was vor einer Erholung liegt, ist markiert.
+ */
 export function recentPerformances(sessions: Session[], exerciseId: string, n = STALL_SESSIONS, excludeSessionId?: string): LastPerformance[] {
   const out: LastPerformance[] = [];
+  let newer: Session | null = null;
+  let broke = false;
   for (const s of sortSessionsDesc(sessions)) {
     if (s.id === excludeSessionId) continue;
+    if (newer && isBreak(s, newer)) broke = true;
+    newer = s;
+    if (s.deload) continue;
     const e = s.entries.find((en) => en.exerciseId === exerciseId && en.sets.length > 0);
     if (!e) continue;
-    out.push({ date: s.date, sessionId: s.id, sets: e.sets, plannedSets: e.plannedSets, repMin: e.repMin, repMax: e.repMax });
+    out.push({ date: s.date, sessionId: s.id, sets: e.sets, plannedSets: e.plannedSets, repMin: e.repMin, repMax: e.repMax, ...(broke ? { beforeBreak: true } : {}) });
     if (out.length >= n) break;
   }
   return out;
@@ -127,12 +150,13 @@ export function lastPerformance(sessions: Session[], exerciseId: string, exclude
 }
 
 /**
- * Stillstand: die letzten STALL_SESSIONS Einheiten mit gleichem Gewicht, und die neueren
- * haben die älteste nicht übertroffen (Summe der Wdh.). Gibt die Anzahl zurück, sonst 0.
+ * Stillstand: die letzten STALL_SESSIONS Einheiten seit der letzten Erholung mit gleichem Gewicht,
+ * und die neueren haben die älteste nicht übertroffen (Summe der Wdh.). Gibt die Anzahl zurück, sonst 0.
  */
 export function stallCount(history: LastPerformance[], plannedSets: number): number {
   if (history.length < STALL_SESSIONS) return 0;
   const win = history.slice(0, STALL_SESSIONS);
+  if (win.some((p) => p.beforeBreak)) return 0;
   const kg = workingKg(win[0].sets);
   if (win.some((p) => workingKg(p.sets) !== kg)) return 0;
   const n = Math.min(plannedSets, ...win.map((p) => p.sets.length));
@@ -191,20 +215,31 @@ export interface RecOptions {
   exclude?: string;
   /** heutiges Datum (YYYY-MM-DD); ohne Datum kein Wiedereinstieg */
   today?: string;
+  /** leichte Woche: nie schwerer als zuletzt, Ziel repMin (die Sätze halbiert startSession) */
+  deload?: boolean;
 }
 
 /** Empfehlung direkt aus dem Verlauf. */
 export function recommendFor(item: PlanItem, exercise: Pick<Exercise, 'id' | 'stepKg' | 'bodyweight'>, sessions: Session[], opts: RecOptions = {}): Recommendation {
-  const rec = recommend(item, exercise, recentPerformances(sessions, exercise.id, STALL_SESSIONS, opts.exclude));
+  let rec = recommend(item, exercise, recentPerformances(sessions, exercise.id, STALL_SESSIONS, opts.exclude));
   const gap = opts.today ? daysSinceTraining(sessions, opts.today, opts.exclude) : null;
-  return gap != null && gap >= COMEBACK_DAYS ? comeback(rec, item, exercise, gap) : rec;
+  // eine Woche ohne Training ist schon Erholung: kein Stillstand-Tipp
+  if (gap != null && gap > BREAK_DAYS) rec = { ...rec, stalled: 0 };
+  if (gap != null && gap >= COMEBACK_DAYS) rec = comeback(rec, item, exercise, gap);
+  return opts.deload && rec.last ? deload(rec, item) : rec;
 }
 
 /** Tage seit der letzten Einheit (egal welche), null ohne Verlauf. */
 export function daysSinceTraining(sessions: Session[], today: string, exclude?: string): number | null {
   const last = sortSessionsDesc(sessions.filter((s) => s.id !== exclude))[0];
-  if (!last) return null;
-  return Math.round((parseDate(today).getTime() - parseDate(last.date).getTime()) / 86_400_000);
+  return last ? daysBetween(last.date, today) : null;
+}
+
+/** Leichte Woche: nie schwerer als letztes Mal (ein fälliges ↓ bleibt), Ziel repMin, kein Steigern. */
+function deload(rec: Recommendation, item: PlanItem): Recommendation {
+  const kg = rec.kg != null && rec.lastKg != null ? Math.min(rec.kg, rec.lastKg) : rec.kg;
+  const targets = Array.from({ length: Math.max(1, item.sets) }, () => item.repMin);
+  return { ...rec, trend: (kg ?? 0) < (rec.lastKg ?? 0) ? 'down' : 'hold', kg, targets, reason: 'deload', stalled: 0 };
 }
 
 /**

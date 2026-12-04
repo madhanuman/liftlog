@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assess, evaluate, jumpHint, lastPerformance, recentPerformances, recommend, recommendFor, stallCount, summarize, workingKg } from './progression';
+import { assess, deloadSets, evaluate, jumpHint, lastPerformance, recentPerformances, recommend, recommendFor, stallCount, summarize, workingKg } from './progression';
 import type { PlanItem, Session } from '../types';
 
 const item = (p: Partial<PlanItem> = {}): PlanItem => ({
@@ -267,5 +267,47 @@ describe('Wiedereinstieg nach langer Pause', () => {
   });
   it('ohne heutiges Datum (z.B. Vorschau im Abschluss) kein Wiedereinstieg', () => {
     expect(recommendFor(bank, bankEx, [s('a', '2026-11-01', [8, 7, 7])]).kg).toBe(60);
+  });
+});
+
+describe('Leichte Woche und Erholung', () => {
+  const s = (id: string, date: string, reps: number[], kg = 60, extra: Partial<Session> = {}): Session => ({
+    id, date, workoutId: 'w', entries: [{ exerciseId: 'bank', sets: sets(kg, ...reps), plannedSets: 3, repMin: 6, repMax: 8 }], ...extra,
+  });
+  const bank = item({ exerciseId: 'bank', repMin: 6, repMax: 8, startKg: 60 });
+  const bankEx = { id: 'bank', stepKg: 2.5, bodyweight: false };
+  const stalled = [s('a', '2026-11-02', [8, 7, 6]), s('b', '2026-11-05', [8, 7, 6]), s('c', '2026-11-09', [8, 6, 6])];
+
+  it('halbe Sätze, aufgerundet, mindestens 1', () => {
+    expect([1, 2, 3, 4, 5].map(deloadSets)).toEqual([1, 1, 2, 2, 3]);
+  });
+  it('gleiches Gewicht statt steigern, Ziel repMin', () => {
+    const r = recommendFor(bank, bankEx, [s('a', '2026-11-02', [8, 8, 8])], { deload: true });
+    expect(r).toMatchObject({ trend: 'hold', kg: 60, targets: [6, 6, 6], reason: 'deload', stalled: 0 });
+  });
+  it('war ↓ fällig: das leichtere Gewicht bleibt', () => {
+    expect(recommendFor(bank, bankEx, [s('a', '2026-11-02', [5, 5, 5])], { deload: true })).toMatchObject({ trend: 'down', kg: 57.5, reason: 'deload' });
+  });
+  it('ohne Historie: normale Empfehlung', () => {
+    expect(recommendFor(bank, bankEx, [], { deload: true })).toMatchObject({ trend: 'new', kg: 60, reason: null });
+  });
+  it('Einheiten der leichten Woche zählen nicht für die Progression', () => {
+    const list = [s('a', '2026-11-02', [8, 8, 8]), s('d', '2026-11-05', [6, 6], 60, { deload: true })];
+    expect(recentPerformances(list, 'bank').map((p) => p.sessionId)).toEqual(['a']);
+    expect(recommendFor(bank, bankEx, list)).toMatchObject({ trend: 'up', kg: 62.5 });
+  });
+  it('markiert Einheiten vor einer Erholung', () => {
+    const list = [...stalled, s('d', '2026-11-12', [6, 6], 60, { deload: true }), s('e', '2026-11-16', [8, 7, 7])];
+    expect(recentPerformances(list, 'bank').map((p) => [p.sessionId, !!p.beforeBreak])).toEqual([['e', false], ['c', true], ['b', true]]);
+  });
+  it('Stillstand zählt nur seit der letzten Erholung (leichte Woche oder mehr als 7 Tage Pause)', () => {
+    expect(recommendFor(bank, bankEx, stalled).stalled).toBe(3);
+    expect(recommendFor(bank, bankEx, [...stalled, s('d', '2026-11-12', [6, 6], 60, { deload: true })]).stalled).toBe(0);
+    expect(recommendFor(bank, bankEx, [...stalled, s('e', '2026-11-18', [8, 6, 6])]).stalled).toBe(0);
+    expect(recommendFor(bank, bankEx, [...stalled, s('e', '2026-11-16', [8, 6, 6])]).stalled).toBe(3);
+  });
+  it('seit mehr als 7 Tagen kein Training: kein Stillstand-Tipp', () => {
+    expect(recommendFor(bank, bankEx, stalled, { today: '2026-11-17' }).stalled).toBe(0);
+    expect(recommendFor(bank, bankEx, stalled, { today: '2026-11-16' }).stalled).toBe(3);
   });
 });

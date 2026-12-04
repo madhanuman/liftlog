@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bestSet, countsForCycle, exercisesWithHistory, nextWorkoutId, setCount, topSeries, volume } from './sessions';
+import { bestSet, countsForCycle, exercisesWithHistory, nextWorkoutId, setCount, strengthSeries, topSeries, volume } from './sessions';
 import seedPlan from '../../docs/seed/plan.json';
 import type { Plan, Session } from '../types';
 
@@ -57,5 +57,15 @@ describe('Statistik', () => {
     ]);
     expect(bestSet(list, 'l')).toEqual({ kg: 28.5, reps: 10 });
     expect(exercisesWithHistory(list)).toEqual(['l']);
+  });
+});
+
+describe('Kraftverlauf', () => {
+  it('ohne Einheiten der leichten Woche (sonst sähe es nach einem Einbruch aus)', () => {
+    const at = (id: string, date: string, reps: number, deload = false): Session => ({
+      id, date, workoutId: 'w', entries: [{ exerciseId: 'bank', sets: [{ kg: 60, reps }] }], ...(deload ? { deload } : {}),
+    });
+    const list = [at('a', '2026-11-02', 8), at('d', '2026-11-05', 6, true), at('b', '2026-11-09', 8)];
+    expect(strengthSeries(list, 'bank').map((p) => p.sessionId)).toEqual(['a', 'b']);
   });
 });
