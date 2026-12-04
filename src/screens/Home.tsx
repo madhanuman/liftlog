@@ -130,7 +130,7 @@ export function Home() {
           {!active && afterSkip && nextWorkout ? (
             // bewusst dezent: Limbs B ist optional, soll aber nicht zum Auslassen einladen
             <button
-              className="a"
+              className="a hit"
               aria-label={`${nextWorkout.name} auslassen, weiter mit ${afterSkip.name}`}
               onClick={() => void skipOptionalInCycle().then(() => setPicked(null))}
               style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 13, fontWeight: 600, color: C.text3, padding: '4px 0' }}

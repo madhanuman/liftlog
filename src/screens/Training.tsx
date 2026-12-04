@@ -238,7 +238,8 @@ export function Training() {
           </div>
         </div>
 
-        <div className="hscroll" style={{ display: 'flex', gap: 6, padding: 2, margin: '12px -2px 0' }}>
+        {/* Polster oben/unten für die vergrösserte Tippfläche (.hit), Position bleibt gleich */}
+        <div className="hscroll" style={{ display: 'flex', gap: 6, padding: '8px 2px', margin: '6px -2px -6px' }}>
           {Array.from({ length: it.sets }, (_, i) => {
             const done = i < it.logged.length;
             const cur = i === setIdx;
@@ -246,7 +247,7 @@ export function Training() {
               return (
                 <button
                   key={i}
-                  className="chip a"
+                  className="chip a hit"
                   onClick={() => setEditIdx(editIdx === i ? null : i)}
                   aria-label={`Satz ${i + 1} korrigieren`}
                   style={{ background: C.ink, color: C.white, flexShrink: 0, ...(cur ? { outline: `2px solid ${C.limeDark}` } : {}) }}

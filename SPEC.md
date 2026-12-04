@@ -91,6 +91,7 @@ Zusätzlich: **Einrichtung beim ersten Start**: Token einfügen, Verbindung test
 - Datei `data/liftlog.json` im privaten Repo = kompletter Stand (Plan, Einstellungen ohne Token, alle Einheiten). Schreiben per `PUT /contents/...` mit `sha`. Die Git-Historie dient als Versionierung.
 - Auslöser: Einheit beendet, Plan geändert, «Sichern». Debounce 10 s. Offline → in die Warteschlange, beim nächsten Online-Ereignis nachholen.
 - Statusanzeige: «Gesichert» / «Nicht gesichert (x Änderungen)» / Fehler mit Grund (Token abgelaufen usw.). Es gibt keinen Konflikt-Zustand mehr.
+- Token-Ablauf: Ab 21 Tagen vorher zeigt der Status-Chip (Home, Abschluss) «Token: noch x Tage» bzw. «Token abgelaufen» (Orange, Schlüssel); Tippen führt zu den Einstellungen.
 - Neues Gerät: nach der Token-Eingabe `data/liftlog.json` laden.
 - **Zusammenführen statt überschreiben:** Hat ein anderes Gerät inzwischen gesichert (`updatedAt` ≠ zuletzt bekannter Stand), wird der GitHub-Stand vor dem Hochladen übernommen: Einheiten nach ID vereinigt (bei gleicher ID gewinnt das neuere `updatedAt`), gelöschte Einheiten stehen in `deleted` (ID → Zeitpunkt) und kommen nicht zurück, beim Plan gewinnt das neuere `updatedAt`, Einstellungen bleiben vom Gerät. Nur Import und «Neu anfangen» überschreiben bewusst.
 - Kein Commit, wenn nichts neu ist. Gerätebezogene Schalter (Ton, Pausentimer automatisch, Bildschirm anlassen) lösen kein eigenes Backup aus, sie kommen beim nächsten mit.
@@ -102,10 +103,10 @@ Quelle: `docs/design/*.dc.html` (Claude-Design-Canvas, Original: https://claude.
 
 Tokens:
 - Hintergrund `#F4F1E7`, oben Verlauf `linear-gradient(180deg, #DCEFE3 0%, #F4F1E7 55–60%)`
-- Tinte `#0E1A14`, Text sekundär `#56655C`, Text tertiär `#6E7D74`, Linien `rgba(14,26,20,.06–.12)`
+- Tinte `#0E1A14`, Text sekundär `#56655C`, Text tertiär `#5E6D65` (im Design `#6E7D74`, für Kontrast ≥ 4.5 : 1 leicht dunkler), Linien `rgba(14,26,20,.06–.12)`
 - Lime (steigern, Primär-Akzent) `#D6FF3D`, Lime dunkel `#B8E62A`. Orange (reduzieren) Fläche `#FFE1D1`, Text `#A33A0C`. Backup ok `#2F6B4A`
 - Glas `.g`: `rgba(255,255,255,.62)` + Rahmen `rgba(255,255,255,.9)` + `backdrop-filter: blur(20px)`
-- Rundungen: Karten 22–32 px, Sheets 36 px, Knöpfe/Chips Pille (999 px). Touch-Ziele ≥ 44 px, Hauptknopf 64 px hoch
+- Rundungen: Karten 22–32 px, Sheets 36 px, Knöpfe/Chips Pille (999 px). Touch-Ziele ≥ 44 px (kleine Chips wie die Satz-Chips behalten ihre Optik und bekommen per `.hit` eine unsichtbar vergrösserte Tippfläche), Hauptknopf 64 px hoch
 - Schrift: **Plus Jakarta Sans** 500/600/700 für die UI, **Doto** 900 (Punktmatrix) für Zahlen (kg, Wdh., Timer, Statistik)
 - Icons: Linien-SVG mit Strichstärke 1.8–2.2 (z.B. Lucide). Keine Emojis.
 

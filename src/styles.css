@@ -4,7 +4,7 @@
   --bottom: 28px;
   --ink: #0e1a14;
   --text2: #56655c;
-  --text3: #6e7d74;
+  --text3: #5e6d65;
   --bg: #f4f1e7;
   --lime: #d6ff3d;
   --lime-dark: #b8e62a;
@@ -114,6 +114,18 @@ button:disabled {
   font-weight: 900;
   letter-spacing: -1px;
   line-height: 1;
+}
+/* unsichtbar vergrösserte Tippfläche (44 px hoch) für kleine Chips, Optik bleibt gleich */
+.hit {
+  position: relative;
+}
+.hit::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -8px;
+  bottom: -8px;
 }
 .pm {
   width: 48px;

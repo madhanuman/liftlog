@@ -4,7 +4,7 @@ import { go } from '../state/router';
 import { getState, startWorkout, useApp } from '../state/store';
 import { nextWorkoutId } from '../lib/sessions';
 import { unlockAudio } from '../lib/sound';
-import type { BackupStatus } from '../data/backup';
+import { backupLabel } from '../lib/status';
 import { C } from '../theme';
 
 /* ---------- Navigation ---------- */
@@ -60,26 +60,11 @@ export function Nav({ active }: { active: 'home' | 'verlauf' | 'einstellungen' }
 
 /* ---------- Backup-Status ---------- */
 
-export function backupLabel(b: BackupStatus): { text: string; color: string; icon: IconName } {
-  switch (b.state) {
-    case 'ok':
-      return { text: 'Gesichert', color: C.ok, icon: 'cloudCheck' };
-    case 'saving':
-      return { text: 'Sichere …', color: C.text2, icon: 'cloud' };
-    case 'pending':
-      return { text: b.pending === 1 ? 'Nicht gesichert (1 Änderung)' : `Nicht gesichert (${b.pending} Änderungen)`, color: C.text2, icon: 'cloud' };
-    case 'error':
-      return { text: 'Backup-Fehler', color: C.down, icon: 'alert' };
-    default:
-      return { text: 'Kein Backup', color: C.down, icon: 'alert' };
-  }
-}
-
 export function BackupChip() {
   const { backup } = useApp();
   const l = backupLabel(backup);
   return (
-    <button className="chip g a" style={{ color: l.color }} onClick={() => go('einstellungen')}>
+    <button className="chip g a hit" style={{ color: l.color }} onClick={() => go('einstellungen')}>
       <Icon name={l.icon} size={16} />
       {l.text}
     </button>

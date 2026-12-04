@@ -209,7 +209,7 @@ function ItemCard({ it, i, w, plan, sessions, onChange, onMove, onRemove }: { it
           <span style={{ fontSize: 12, fontWeight: 600, color: C.down, lineHeight: 1.35 }}>
             Schritt {fmtKg(ex.stepKg)} kg = {jump.pct} % mehr Gewicht. Ein breiterer Bereich fängt den Sprung auf.
           </span>
-          <button className="chip a" aria-label={`Bereich ${jump.repMin}–${jump.repMax} Wdh. übernehmen`} onClick={() => onChange({ repMax: jump.repMax })} style={{ ...TONE.down, flexShrink: 0 }}>
+          <button className="chip a hit" aria-label={`Bereich ${jump.repMin}–${jump.repMax} Wdh. übernehmen`} onClick={() => onChange({ repMax: jump.repMax })} style={{ ...TONE.down, flexShrink: 0 }}>
             {jump.repMin}–{jump.repMax} Wdh.
           </button>
         </div>

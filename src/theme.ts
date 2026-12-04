@@ -5,7 +5,7 @@ export const C = {
   ink: '#0E1A14',
   ink2: '#3E4D45',
   text2: '#56655C',
-  text3: '#6E7D74',
+  text3: '#5E6D65', // Design: #6E7D74, etwas dunkler für Kontrast ≥ 4.5 : 1 (Hinweise im Gym gut lesbar)
   text4: '#8E9C93',
   onDark2: '#B9C6BE',
   phText: '#2F4237',
