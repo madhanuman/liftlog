@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { CATALOG_V2, CATALOG_VERSION, RELATED, migratePlan, moveToFront } from './catalog';
+import { CATALOG_V2, CATALOG_VERSION, RELATED, migratePlan } from './catalog';
+import { estimateMinutes } from './planUtil';
 import rawSeed from '../../docs/seed/plan.json';
 import { seedPlanData } from '../data/seed';
-import type { Plan } from '../types';
+import { DEFAULT_SETTINGS, type Plan, type Workout } from '../types';
 
 const oldPlan = (): Plan => {
   const p = seedPlanData();
@@ -49,26 +50,6 @@ describe('Katalog', () => {
     expect(plan.exercises.length).toBe(p.exercises.length);
   });
 
-  it('v3 → v4: Beinpresse in Limbs A zuerst, Rest und Supersätze unverändert', () => {
-    const v3 = { ...(structuredClone(rawSeed) as unknown as Plan), catalog: 3 };
-    const before = v3.workouts.find((w) => w.id === 'limbs-a')!.items.map((x) => x.exerciseId);
-    const { plan } = migratePlan(v3);
-    const after = plan.workouts.find((w) => w.id === 'limbs-a')!.items;
-    expect(after[0].exerciseId).toBe('beinpresse');
-    expect(after.slice(1).map((x) => x.exerciseId)).toEqual(before.filter((id) => id !== 'beinpresse'));
-    expect(after.filter((x) => x.supersetWithNext).map((x) => x.exerciseId)).toEqual(['bayesian-curl', 'preacher-curl', 'sitzender-beinbeuger']);
-    expect(plan.workouts.find((w) => w.id === 'limbs-b')).toEqual(v3.workouts.find((w) => w.id === 'limbs-b'));
-  });
-
-  it('moveToFront löst Supersätze mit der verschobenen Übung', () => {
-    const it = (exerciseId: string, supersetWithNext = false, restSec: number | null = 60) => ({ exerciseId, sets: 3, repMin: 8, repMax: 12, startKg: null, restSec, supersetWithNext, optional: false });
-    const w = { id: 'w', name: 'W', kind: '', image: null, optionalInCycle: false, items: [it('a'), it('b', true, null), it('c', true, null), it('d', false, 90)] };
-    const r = moveToFront(w, 'c');
-    expect(r.items.map((x) => x.exerciseId)).toEqual(['c', 'a', 'b', 'd']);
-    expect(r.items.find((x) => x.exerciseId === 'b')).toMatchObject({ supersetWithNext: false, restSec: null });
-    expect(r.items[0]).toMatchObject({ supersetWithNext: false, restSec: 90 });
-  });
-
   it('lässt selbst umbenannte und gelöschte Übungen in Ruhe', () => {
     const before = oldPlan();
     before.exercises = before.exercises.map((e) => (e.id === 'brustgestuetztes-rudern' ? { ...e, name: 'Mein Rudern' } : e));
@@ -91,5 +72,73 @@ describe('Katalog', () => {
       expect(muscles.has(m)).toBe(true);
       for (const r of rel) expect(muscles.has(r)).toBe(true);
     }
+  });
+});
+
+describe('Ganzkörper-Plan (Katalog v5)', () => {
+  const v4 = (): Plan => ({ ...(structuredClone(rawSeed) as unknown as Plan), catalog: 4 });
+  const ids = ['ganzkoerper-a', 'ganzkoerper-b', 'ganzkoerper-c'];
+  const mine: Workout = { id: 'meine', name: 'Meine', kind: 'custom', image: null, optionalInCycle: false, items: [] };
+
+  it('ersetzt Torso/Limbs durch Ganzkörper A, B, C im Zyklus', () => {
+    const { plan, changed } = migratePlan(v4());
+    expect(changed).toBe(true);
+    expect(plan.workouts.map((w) => w.id)).toEqual(ids);
+    expect(plan.workouts.map((w) => w.name)).toEqual(['Ganzkörper A', 'Ganzkörper B', 'Ganzkörper C']);
+    expect(plan.cycle).toEqual(ids);
+    expect(plan.workouts.some((w) => w.optionalInCycle)).toBe(false);
+    expect(plan.workouts.map((w) => w.image)).toEqual(['01_torso-a.webp', '02_limbs-a.webp', '03_torso-b.webp']);
+    expect(migratePlan(plan).changed).toBe(false);
+  });
+
+  it('nur Übungen aus den bisherigen Einheiten', () => {
+    const before = new Set(rawSeed.workouts.flatMap((w) => w.items.map((it) => it.exerciseId)));
+    for (const w of migratePlan(v4()).plan.workouts) for (const it of w.items) expect(before.has(it.exerciseId)).toBe(true);
+  });
+
+  it('Fokus Oberkörper: Beine je eine Übung nach den zwei Hauptübungen, höchstens 60 Min', () => {
+    const plan = seedPlanData();
+    const muscle = (id: string) => plan.exercises.find((e) => e.id === id)!.muscle;
+    const legs = ['Quadrizeps', 'Hamstrings', 'Waden', 'Schienbein'];
+    const perWeek: Record<string, number> = {};
+    for (const w of plan.workouts) {
+      for (const it of w.items) if (!it.optional) perWeek[muscle(it.exerciseId)] = (perWeek[muscle(it.exerciseId)] ?? 0) + it.sets;
+      expect(w.items.flatMap((it, i) => (legs.includes(muscle(it.exerciseId)) ? [i] : []))).toEqual([2]);
+      expect(estimateMinutes(w, DEFAULT_SETTINGS.defaultRestSec)).toBeLessThanOrEqual(60);
+    }
+    for (const m of ['Brust', 'Rücken']) expect(perWeek[m]).toBeGreaterThanOrEqual(10);
+    for (const m of ['Seitliche Schulter', 'Bizeps', 'Trizeps']) expect(perWeek[m]).toBeGreaterThanOrEqual(7);
+    for (const m of legs) expect(perWeek[m] ?? 0).toBeLessThanOrEqual(5);
+  });
+
+  it('eigene Einheiten bleiben (auch im Zyklus), eigene Bilder und Startgewichte werden übernommen', () => {
+    const p = v4();
+    p.workouts = p.workouts.map((w) =>
+      w.id === 'torso-a' ? { ...w, image: 'custom/torso.webp', focus: { x: 40, y: 20 }, items: w.items.map((it) => (it.exerciseId === 'latzug' ? { ...it, startKg: 32 } : it)) } : w,
+    );
+    p.workouts.push(mine);
+    p.cycle = [...p.cycle, 'meine'];
+    const { plan } = migratePlan(p);
+    expect(plan.workouts.map((w) => w.id)).toEqual([...ids, 'meine']);
+    expect(plan.cycle).toEqual([...ids, 'meine']);
+    expect(plan.workouts[0]).toMatchObject({ image: 'custom/torso.webp', focus: { x: 40, y: 20 } });
+    const latzug = plan.workouts.flatMap((w) => w.items).filter((it) => it.exerciseId === 'latzug');
+    expect(latzug.length).toBeGreaterThan(0);
+    expect(latzug.every((it) => it.startKg === 32)).toBe(true);
+  });
+
+  it('ein eigener Plan ohne Torso/Limbs bleibt, wie er ist', () => {
+    const p = { ...v4(), workouts: [mine], cycle: ['meine'] };
+    const { plan } = migratePlan(p);
+    expect(plan.workouts).toEqual([mine]);
+    expect(plan.cycle).toEqual(['meine']);
+  });
+
+  it('gelöschte Übungen fallen weg, ein Supersatz mit ihnen wird gelöst', () => {
+    const p = v4();
+    p.exercises = p.exercises.filter((e) => e.id !== 'reverse-pec-deck');
+    const a = migratePlan(p).plan.workouts[0].items;
+    expect(a.some((it) => it.exerciseId === 'reverse-pec-deck')).toBe(false);
+    expect(a.find((it) => it.exerciseId === 'kabel-seitheben')).toMatchObject({ supersetWithNext: false, restSec: 75 });
   });
 });

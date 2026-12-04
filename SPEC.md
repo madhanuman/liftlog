@@ -24,14 +24,15 @@ Kein Aufwärmrechner, keine Notizen pro Übung, keine RIR-Erfassung, kein Scheib
 
 ## 3. Trainingsplan
 
-Seed: `docs/seed/plan.json` (Katalog der Übungen + 4 Einheiten). Beim ersten Start wird er in die IndexedDB geladen. Danach ist der Plan in der App bearbeitbar.
+Seed: `docs/seed/plan.json` (Katalog der Übungen + die früheren 4 Einheiten Torso/Limbs). Beim ersten Start wird er in die IndexedDB geladen und wie jeder gespeicherte Plan mit `migratePlan` (`lib/catalog.ts`) auf den aktuellen Stand gebracht. Danach ist der Plan in der App bearbeitbar.
 
-- Split Torso/Limbs. **Zyklus:** Torso A → Limbs A → Torso B → (Limbs B, optional) → wieder Torso A.
-- `optionalInCycle: true` (Limbs B): Home schlägt sie nur vor, wenn die letzte Einheit Torso B war **und** der Nutzer sie nicht übersprungen hat. Auslassen geht über einen dezenten Textknopf «Limbs B auslassen» beim Zyklus (Fokus Oberkörper, aber nicht zum Auslassen einladen).
-- Limbs A beginnt mit der Beinpresse (Beine frisch, danach die Arm-Supersätze).
+- **Ganzkörper 3× pro Woche, Fokus Oberkörper.** Zyklus: Ganzkörper A → B → C → wieder A. Katalogstand 5 ersetzt einmalig Torso A/B und Limbs A/B. Eigene Einheiten bleiben (auch im Zyklus), Bilder und eigene Startgewichte der alten Einheiten werden übernommen. Ein Plan ganz ohne die alten Einheiten bleibt, wie er ist. Alte Einheiten im Verlauf behalten Name und Bild.
+- Aufbau jeder Einheit: zuerst zwei Grundübungen Brust und Rücken (A und C beginnen mit Brust, B mit Rücken), dann **eine** Beinübung (Beine auf Erhaltung), danach Schultern und Arme, kleine Muskeln als Supersätze. Sätze pro Woche: Brust 11, Rücken 13, seitliche Schulter 9, Bizeps 8, Trizeps 7, hintere Schulter 5, Quadrizeps 5, Hamstrings 3, Bauch optional. Je ca. 60 Min.
+- Nur Übungen aus den bisherigen Einheiten. Waden, Tibialis und hängendes Beinheben sind nicht mehr im Plan, bleiben aber im Katalog.
+- `optionalInCycle: true` (im Standardplan keine): Home schlägt die Einheit im Zyklus vor. Auslassen geht über einen dezenten Textknopf «… auslassen» beim Zyklus (nicht zum Auslassen einladen).
 - `optional: true` auf einer Übung (Bauch): Sie wird angezeigt, kann aber ohne Nachfrage weggelassen werden.
 - `supersetWithNext: true`: Diese Übung und die nächste im Wechsel. Nach der ersten folgt keine Pause, die Pause der zweiten gilt für das Paar.
-- Übungen kommen in mehreren Einheiten vor (z.B. `kabel-seitheben`, `sitzender-beinbeuger`). Der **Verlauf und die Vorwerte gehören zur Übung (exerciseId)**, nicht zur Einheit.
+- Übungen kommen in mehreren Einheiten vor (z.B. `latzug`, `kabel-seitheben`, `overhead-trizeps`). Der **Verlauf und die Vorwerte gehören zur Übung (exerciseId)**, nicht zur Einheit.
 - `stepKg` pro Übung = Gewichtsschritt für ± und für die Empfehlung «steigern» (Standard aus den Einstellungen).
 - `bodyweight: true` → kein Gewichtsfeld, nur Wiederholungen. Zusatzgewicht ist optional möglich.
 
@@ -68,7 +69,7 @@ So wird Fortschritt nie mit ↓ bestraft, und grosse Sprünge (z.B. 5 → 6.25 k
 
 ## 5. Screens (Design: `docs/design/`, siehe Abschnitt 8)
 
-1. **Home** (`Main.dc.html`): Begrüssung, grosse Karte «Nächste Einheit im Zyklus» mit Bild, Start und Zusammenfassung der Empfehlungen. Zyklus als Kreise (aktuelle markiert, Limbs B gestrichelt = optional), «Frei» = beliebige Einheit wählen. «Zuletzt» mit Fortschrittsring und «x Einheiten diese Woche» (ab Montag). Unter der Karte bei Bedarf der Vorschlag «Zeit für eine leichte Woche» bzw. «Leichte Woche bis …» mit «Beenden». Status «Gesichert» (Backup). Schwebende Navigation: Home / Verlauf / Einstellungen + Lime-Play-Knopf.
+1. **Home** (`Main.dc.html`): Begrüssung, grosse Karte «Nächste Einheit im Zyklus» mit Bild, Start und Zusammenfassung der Empfehlungen. Zyklus als Kreise (aktuelle markiert, optionale gestrichelt), «Frei» = beliebige Einheit wählen. «Zuletzt» mit Fortschrittsring und «x Einheiten diese Woche» (ab Montag). Unter der Karte bei Bedarf der Vorschlag «Zeit für eine leichte Woche» bzw. «Leichte Woche bis …» mit «Beenden». Status «Gesichert» (Backup). Schwebende Navigation: Home / Verlauf / Einstellungen + Lime-Play-Knopf.
 2. **Training** (`Training.dc.html`): Bild der Übung, «Übung x von n», Knöpfe Ersetzen und Reihenfolge. Chip mit der Empfehlung. Satzkarte mit Doto-Zahlen für kg und Wdh., ±-Knöpfe (kg in `stepKg`, Wdh. ±1). Satz-Chips (erledigt / läuft / geplant), Knopf «Satz n erledigt», Überspringen. Stoppuhr der Einheit oben, Beenden.
 3. **Pausentimer** (`Pause.dc.html`): startet automatisch nach «Satz erledigt», Dauer = `restSec` (Supersatz siehe oben). Grosser Doto-Countdown, darunter «weiter um 16:43» (Ende auf die Minute aufgerundet, damit ein Blick auf die iPhone-Uhr reicht, wenn man in eine andere App wechselt), −15 / Pause / +15 / Überspringen, Vorschau der nächsten Übungen. Ton kurz vor und am Ende. Der Timer basiert auf einem **Zeitstempel (`endsAt`)**, nicht auf Intervallen, damit er nach Sperre oder Hintergrund stimmt.
 4. **Übung ersetzen** (`Ersetzen.dc.html`): Fenster mit Alternativen für den gleichen Muskel (aus dem Katalog, mit Vorwerten), Suche im Katalog, eigene Übung anlegen, «Später machen» (ans Ende) und «Überspringen».

@@ -1,7 +1,11 @@
-import type { Exercise, Plan, Workout } from '../types';
+import type { Exercise, Plan, PlanItem, Workout } from '../types';
 
-/** Stand des Übungskatalogs/Plans. Höher = neue Übungen, Umbenennungen oder Planänderungen werden einmalig angewendet. */
-export const CATALOG_VERSION = 4;
+/**
+ * Stand des Übungskatalogs/Plans. Höher = neue Übungen, Umbenennungen oder Planänderungen werden einmalig angewendet.
+ * v2: Alternativen für «Ersetzen», v3: Muskelbilder, v4: Beinpresse zuerst in Limbs A (durch v5 abgelöst),
+ * v5: Ganzkörper 3× pro Woche statt Torso/Limbs.
+ */
+export const CATALOG_VERSION = 5;
 
 const ex = (id: string, name: string, short: string, muscle: string, image: string, stepKg: number, bodyweight = false): Exercise => ({
   id,
@@ -60,10 +64,75 @@ const RENAME_V2: { id: string; from: string; name: string; fromShort: string; sh
   { id: 'brustgestuetztes-rudern', from: 'Brustgestütztes Rudern (T-Bar/Maschine)', name: 'T-Bar-Rudern (brustgestützt)', fromShort: 'Rudern', short: 'T-Bar-Rudern' },
 ];
 
+/** Bis v4: Split Torso/Limbs. Alte Einheiten im Verlauf behalten ihr Bild. */
+export const LEGACY_WORKOUT_IMAGES: Readonly<Record<string, string>> = {
+  'torso-a': '01_torso-a.webp',
+  'limbs-a': '02_limbs-a.webp',
+  'torso-b': '03_torso-b.webp',
+  'limbs-b': '04_limbs-b.webp',
+};
+const OLD_SPLIT = Object.keys(LEGACY_WORKOUT_IMAGES);
+
+const item = (exerciseId: string, sets: number, repMin: number, repMax: number, startKg: number | null, restSec: number | null, supersetWithNext = false, optional = false): PlanItem => ({
+  exerciseId,
+  sets,
+  repMin,
+  repMax,
+  startKg,
+  restSec,
+  supersetWithNext,
+  optional,
+});
+
+/** `from`: frühere Einheit, deren Bild (und Ausschnitt) die neue übernimmt. */
+const fullBody = (id: string, name: string, from: string, items: PlanItem[]) => ({
+  from,
+  workout: { id, name, kind: 'ganzkoerper', image: LEGACY_WORKOUT_IMAGES[from], optionalInCycle: false, items } satisfies Workout,
+});
+
 /**
- * Bringt einen Plan auf den aktuellen Katalogstand. Ergänzt fehlende Übungen
- * (gelöschte bleiben gelöscht, weil der Stand danach gespeichert ist), ändert
- * keine Einheiten und keinen Verlauf.
+ * v5: Ganzkörper 3× pro Woche, Fokus Oberkörper. Jede Einheit: zwei Grundübungen Brust/Rücken, dann eine
+ * Beinübung (Erhaltung), danach Schultern und Arme. Sätze pro Woche: Brust 11, Rücken 13, seitliche Schulter 9,
+ * Bizeps 8, Trizeps 7, hintere Schulter 5, Quadrizeps 5, Hamstrings 3. Je ca. 60 Min.
+ */
+const FULL_BODY = [
+  fullBody('ganzkoerper-a', 'Ganzkörper A', 'torso-a', [
+    item('iso-lateral-druecken', 3, 6, 8, 60, 180),
+    item('latzug', 3, 8, 10, 28.5, 150),
+    item('beinpresse', 3, 8, 12, 100, 120),
+    item('kabelrudern-breit', 2, 10, 12, 20, 90),
+    item('kabel-seitheben', 3, 10, 15, 5, null, true),
+    item('reverse-pec-deck', 3, 12, 15, 25, 75),
+    item('bayesian-curl', 2, 10, 12, 8, null, true),
+    item('trizeps-pushdown', 2, 10, 15, 20, 90),
+  ]),
+  fullBody('ganzkoerper-b', 'Ganzkörper B', 'limbs-a', [
+    item('brustgestuetztes-rudern', 3, 8, 10, 90, 120),
+    item('schraege-brustpresse', 3, 8, 10, 55, 120),
+    item('sitzender-beinbeuger', 3, 10, 12, 35, 90),
+    item('einarmiger-latzug', 2, 10, 12, 15, 90),
+    item('pec-deck', 2, 12, 15, 35, 90),
+    item('seitheben', 3, 12, 20, 30, 75),
+    item('preacher-curl', 3, 8, 12, 35, null, true),
+    item('overhead-trizeps', 3, 10, 12, 17, 90),
+  ]),
+  fullBody('ganzkoerper-c', 'Ganzkörper C', 'torso-b', [
+    item('flachbank-kurzhantel', 3, 8, 12, 22, 150),
+    item('latzug', 3, 8, 10, 28.5, 150),
+    item('hackenschmidt', 2, 6, 10, 50, 180),
+    item('schulterdruecken-maschine', 2, 8, 12, 30, 120),
+    item('kabel-seitheben', 3, 10, 15, 5, null, true),
+    item('reverse-pec-deck', 2, 12, 15, 25, 75),
+    item('kabel-curl', 3, 10, 15, 15, null, true),
+    item('overhead-trizeps', 2, 10, 12, 17, 60),
+    item('kabel-crunch', 2, 10, 15, 30, 60, false, true),
+  ]),
+];
+
+/**
+ * Bringt einen Plan auf den aktuellen Katalogstand. Ergänzt fehlende Übungen (gelöschte bleiben gelöscht,
+ * weil der Stand danach gespeichert ist). v5 ersetzt den Split Torso/Limbs durch Ganzkörper A/B/C;
+ * ein Plan ganz ohne die alten Einheiten bleibt, wie er ist. Der Verlauf ändert sich nie.
  */
 export function migratePlan(plan: Plan): { plan: Plan; changed: boolean } {
   const from = plan.catalog ?? 1;
@@ -84,30 +153,44 @@ export function migratePlan(plan: Plan): { plan: Plan; changed: boolean } {
       return target && e.image === V2_IMAGES[e.id] ? { ...e, image: target.image } : e;
     });
   }
-  let workouts = plan.workouts;
-  if (from < 4) {
-    // v4: Beine in Limbs A zuerst trainieren (frisch statt nach den Arm-Supersätzen)
-    workouts = workouts.map((w) => (w.id === 'limbs-a' ? moveToFront(w, 'beinpresse') : w));
-  }
-  return { plan: { ...plan, exercises, workouts, catalog: CATALOG_VERSION }, changed: true };
+  let { workouts, cycle } = plan;
+  if (from < 5 && workouts.some((w) => OLD_SPLIT.includes(w.id))) ({ workouts, cycle } = toFullBody(workouts, cycle, exercises));
+  return { plan: { ...plan, exercises, workouts, cycle, catalog: CATALOG_VERSION }, changed: true };
 }
 
-/** Übung an den Anfang einer Einheit schieben; Supersatz-Verbindungen mit ihr werden gelöst. */
-export function moveToFront(w: Workout, exerciseId: string): Workout {
-  const i = w.items.findIndex((x) => x.exerciseId === exerciseId);
-  if (i <= 0) return w;
-  const items = w.items.map((x) => ({ ...x }));
-  const [moved] = items.splice(i, 1);
-  const prev = items[i - 1];
-  if (prev?.supersetWithNext) {
-    prev.supersetWithNext = false;
-    if (prev.restSec == null) prev.restSec = moved.restSec;
+/** Eigene Einheiten bleiben (auch im Zyklus); Bilder und eigene Startgewichte der alten Einheiten werden übernommen. */
+function toFullBody(workouts: Workout[], cycle: string[], exercises: Exercise[]): { workouts: Workout[]; cycle: string[] } {
+  const known = new Set(exercises.map((e) => e.id));
+  const oldItems = workouts.filter((w) => OLD_SPLIT.includes(w.id)).flatMap((w) => w.items);
+  const fresh = FULL_BODY.map(({ from, workout: t }) => {
+    const old = workouts.find((w) => w.id === from);
+    const items = withoutMissing(t.items, known).map((it) => {
+      const own = oldItems.find((o) => o.exerciseId === it.exerciseId && o.startKg != null);
+      return own ? { ...it, startKg: own.startKg } : it;
+    });
+    const w: Workout = { ...t, items, image: old?.image ?? t.image };
+    if (old?.focus) w.focus = old.focus;
+    return w;
+  });
+  const custom = workouts.filter((w) => !OLD_SPLIT.includes(w.id) && !fresh.some((f) => f.id === w.id));
+  return {
+    workouts: [...fresh, ...custom],
+    cycle: [...fresh.map((w) => w.id), ...cycle.filter((id) => custom.some((w) => w.id === id))],
+  };
+}
+
+/** Übungen, die es im Katalog nicht mehr gibt, weglassen; ein Supersatz mit ihnen wird gelöst. */
+function withoutMissing(items: PlanItem[], known: Set<string>): PlanItem[] {
+  const out: PlanItem[] = [];
+  for (const it of items) {
+    if (known.has(it.exerciseId)) {
+      out.push({ ...it });
+      continue;
+    }
+    const prev = out[out.length - 1];
+    if (prev?.supersetWithNext) out[out.length - 1] = { ...prev, supersetWithNext: false, restSec: prev.restSec ?? it.restSec };
   }
-  if (moved.supersetWithNext) {
-    moved.supersetWithNext = false;
-    if (moved.restSec == null) moved.restSec = w.items[i + 1]?.restSec ?? null;
-  }
-  return { ...w, items: [moved, ...items] };
+  return out;
 }
 
 /** Verwandte Muskeln für «Ähnlich» beim Ersetzen. */

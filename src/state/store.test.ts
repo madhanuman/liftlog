@@ -26,13 +26,13 @@ describe('leichte Woche', () => {
     await setupFresh();
     await updateSettings({ keepAwake: false }); // jsdom kann kein Video abspielen
     await startDeload();
-    await startWorkout('torso-a');
+    await startWorkout('ganzkoerper-a');
     expect(getState().active?.deload).toBe(true);
     expect(getState().active?.items[0].sets).toBe(2);
     await discardWorkout();
     await endDeload();
     expect(getState().settings.deloadUntil).toBeNull();
-    await startWorkout('torso-a');
+    await startWorkout('ganzkoerper-a');
     expect(getState().active?.deload).toBeUndefined();
     expect(getState().active?.items[0].sets).toBe(3);
     await discardWorkout();

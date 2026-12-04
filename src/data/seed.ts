@@ -40,10 +40,12 @@ export function seedPlanData(): Plan {
   return plan;
 }
 
+/** Erste echte Einheiten. Name und Planwerte kommen aus dem Plan, für frühere Einheiten (Torso/Limbs) aus dem Seed. */
 export function seedSessions(plan: Plan): Session[] {
   const list = (seedHistory as { sessions: Session[] }).sessions;
+  const original = (seedPlan as unknown as Plan).workouts;
   return list.map((s, i) => {
-    const w = plan.workouts.find((x) => x.id === s.workoutId);
+    const w = plan.workouts.find((x) => x.id === s.workoutId) ?? original.find((x) => x.id === s.workoutId);
     return {
       ...structuredClone(s),
       id: `seed-${s.date}-${s.workoutId}-${i}`,

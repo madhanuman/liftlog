@@ -5,7 +5,7 @@ import { go } from '../state/router';
 import { useApp } from '../state/store';
 import { bestSet, exercisesWithHistory, plannedCount, doneEntries, setCount, sortSessionsDesc, strengthSeries, weeklySetsByMuscle, type MuscleSets } from '../lib/sessions';
 import { evaluate, rangeOf } from '../lib/progression';
-import { exById } from '../lib/planUtil';
+import { exById, workoutLook } from '../lib/planUtil';
 import { fmtDateRel, fmtKg, localDate, monthShort, shortName } from '../lib/format';
 import type { Session } from '../types';
 import { C, TONE } from '../theme';
@@ -216,6 +216,7 @@ export function History() {
 
           {list.map((s) => {
             const w = plan.workouts.find((x) => x.id === s.workoutId);
+            const look = workoutLook(plan, s.workoutId);
             const t = sessionTrend(s);
             const done = doneEntries(s).length;
             const total = plannedCount(s, plan);
@@ -225,7 +226,7 @@ export function History() {
             if (done < total) parts.push(`${done} von ${total}`);
             return (
               <button key={s.id} className="g a" onClick={() => go(`verlauf/${s.id}`)} style={{ borderRadius: 24, padding: '10px 14px 10px 10px', display: 'flex', alignItems: 'center', gap: 12, textAlign: 'left', width: '100%' }}>
-                <Img file={w?.image} focus={w?.focus} style={{ width: 52, height: 52, borderRadius: 18, flexShrink: 0 }} />
+                <Img file={look.image} focus={look.focus} style={{ width: 52, height: 52, borderRadius: 18, flexShrink: 0 }} />
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 2, flexGrow: 1, minWidth: 0 }}>
                   <span style={{ fontSize: 15, fontWeight: 700 }}>{w?.name ?? s.workoutName ?? s.workoutId}</span>
                   <span style={{ fontSize: 13, fontWeight: 500, color: C.text2 }}>{parts.join(' · ')}</span>

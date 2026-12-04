@@ -11,7 +11,7 @@ describe('Backup-Format', () => {
   it('Roundtrip JSON', () => {
     const b = buildBackup(plan, DEFAULT_SETTINGS, sessions, '2026-12-03T10:00:00.000Z');
     const back = parseBackup(JSON.stringify(b));
-    expect(back.plan.workouts).toHaveLength(4);
+    expect(back.plan.workouts).toHaveLength(3);
     expect(back.sessions).toHaveLength(1);
     expect(back.updatedAt).toBe('2026-12-03T10:00:00.000Z');
     expect(JSON.stringify(back)).not.toMatch(/token/i);

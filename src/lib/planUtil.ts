@@ -1,9 +1,17 @@
-import type { Exercise, Plan, Session, Workout } from '../types';
+import type { Exercise, Focus, Plan, Session, Workout } from '../types';
 import { fallbackExercise } from './active';
+import { LEGACY_WORKOUT_IMAGES } from './catalog';
 import { deloadSets, recommendFor, summarize, type Recommendation, type TrendSummary } from './progression';
 
 export function exById(plan: Plan, id: string): Exercise {
   return plan.exercises.find((e) => e.id === id) ?? fallbackExercise(id);
+}
+
+/** Bild und Ausschnitt einer Einheit; frühere Einheiten (Torso/Limbs) behalten im Verlauf ihr Bild. */
+export function workoutLook(plan: Plan, workoutId: string): { image: string | null; focus: Focus | null } {
+  const w = plan.workouts.find((x) => x.id === workoutId);
+  if (w) return { image: w.image, focus: w.focus ?? null };
+  return { image: Object.hasOwn(LEGACY_WORKOUT_IMAGES, workoutId) ? LEGACY_WORKOUT_IMAGES[workoutId] : null, focus: null };
 }
 
 /** Geschätzte Dauer: 45 s pro Satz + Pausen + 90 s Wechsel pro Übung, auf 5 Min gerundet. `deload` = halbe Sätze. */

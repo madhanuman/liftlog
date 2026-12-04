@@ -6,7 +6,7 @@ import { useGreetingImage } from '../data/greetings';
 import { go } from '../state/router';
 import { discardWorkout, endDeload, skipOptionalInCycle, snoozeDeload, startDeload, startWorkout, useApp } from '../state/store';
 import { nextWorkoutId, plannedCount, doneEntries, sessionsThisWeek, sortSessionsDesc } from '../lib/sessions';
-import { estimateMinutes, exById, workoutSummary } from '../lib/planUtil';
+import { estimateMinutes, exById, workoutLook, workoutSummary } from '../lib/planUtil';
 import { fmtClock, fmtDateRel, fmtDateShort, localDate, shortName } from '../lib/format';
 import { daysSinceTraining, STALL_SESSIONS } from '../lib/progression';
 import { deloadActive, deloadAdvice, type DeloadAdvice } from '../lib/deload';
@@ -45,6 +45,7 @@ export function Home() {
   const cycle = plan.cycle.map((id) => plan.workouts.find((w) => w.id === id)).filter((w): w is Workout => !!w);
   const last = sortSessionsDesc(sessions)[0];
   const lastWorkout = last && plan.workouts.find((w) => w.id === last.workoutId);
+  const lastLook = last ? workoutLook(plan, last.workoutId) : null;
   const nextWorkout = plan.workouts.find((w) => w.id === nextId);
   const afterSkip = nextWorkout?.optionalInCycle ? cycle[(cycle.findIndex((w) => w.id === nextId) + 1) % cycle.length] : null;
 
@@ -188,7 +189,7 @@ export function Home() {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', margin: '24px 0 12px' }}>
           <span style={{ fontSize: 16, fontWeight: 700 }}>Zyklus</span>
           {!active && afterSkip && nextWorkout ? (
-            // bewusst dezent: Limbs B ist optional, soll aber nicht zum Auslassen einladen
+            // bewusst dezent: die Einheit ist optional, soll aber nicht zum Auslassen einladen
             <button
               className="a hit"
               aria-label={`${nextWorkout.name} auslassen, weiter mit ${afterSkip.name}`}
@@ -239,7 +240,7 @@ export function Home() {
         </div>
         {last ? (
           <button className="g a" onClick={() => go(`verlauf/${last.id}`)} style={{ width: '100%', borderRadius: 24, padding: '10px 14px 10px 10px', display: 'flex', alignItems: 'center', gap: 12, textAlign: 'left' }}>
-            <Img file={lastWorkout?.image} focus={lastWorkout?.focus} style={{ width: 56, height: 56, borderRadius: 18, flexShrink: 0 }} />
+            <Img file={lastLook?.image} focus={lastLook?.focus} style={{ width: 56, height: 56, borderRadius: 18, flexShrink: 0 }} />
             <div style={{ display: 'flex', flexDirection: 'column', gap: 2, flexGrow: 1 }}>
               <span style={{ fontSize: 15, fontWeight: 700 }}>{lastWorkout?.name ?? last.workoutName}</span>
               <span style={{ fontSize: 13, fontWeight: 500, color: C.text2 }}>
