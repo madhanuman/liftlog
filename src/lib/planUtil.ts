@@ -17,12 +17,19 @@ export function estimateMinutes(w: Workout, defaultRest: number): number {
   return Math.max(5, Math.round(sec / 60 / 5) * 5);
 }
 
-export function workoutRecs(plan: Plan, w: Workout, sessions: Session[]): Recommendation[] {
-  return w.items.map((it) => recommendFor(it, exById(plan, it.exerciseId), sessions));
+/** `today` (YYYY-MM-DD) berücksichtigt den Wiedereinstieg nach langer Pause. */
+export function workoutRecs(plan: Plan, w: Workout, sessions: Session[], today?: string): Recommendation[] {
+  return w.items.map((it) => recommendFor(it, exById(plan, it.exerciseId), sessions, { today }));
 }
 
-export function workoutSummary(plan: Plan, w: Workout, sessions: Session[]): TrendSummary {
-  return summarize(workoutRecs(plan, w, sessions).map((r) => r.trend));
+export interface WorkoutSummary extends TrendSummary {
+  /** Übungen, die nach langer Pause leichter starten */
+  comeback: number;
+}
+
+export function workoutSummary(plan: Plan, w: Workout, sessions: Session[], today?: string): WorkoutSummary {
+  const recs = workoutRecs(plan, w, sessions, today);
+  return { ...summarize(recs.map((r) => r.trend)), comeback: recs.filter((r) => r.reason === 'comeback').length };
 }
 
 export function slugify(name: string): string {

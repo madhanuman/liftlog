@@ -236,3 +236,36 @@ describe('jumpHint (grosser Gewichtssprung)', () => {
     expect(jumpHint({ ...seit, startKg: null }, { id: 'kabel-seitheben', stepKg: 2.5 }, [])).toBeNull();
   });
 });
+
+describe('Wiedereinstieg nach langer Pause', () => {
+  const s = (id: string, date: string, reps: number[], kg = 60, exerciseId = 'bank'): Session => ({
+    id, date, workoutId: 'w', entries: [{ exerciseId, sets: sets(kg, ...reps), plannedSets: 3, repMin: 6, repMax: 8 }],
+  });
+  const bank = item({ exerciseId: 'bank', repMin: 6, repMax: 8, startKg: 60 });
+  const bankEx = { id: 'bank', stepKg: 2.5, bodyweight: false };
+
+  it('ab 14 Tagen ohne Training: rund 10 % leichter, auf den Schritt gerundet, Ziel repMin', () => {
+    const r = recommendFor(bank, bankEx, [s('a', '2026-11-01', [8, 7, 7])], { today: '2026-11-15' });
+    expect(r).toMatchObject({ trend: 'down', reason: 'comeback', kg: 55, targets: [6, 6, 6], gapDays: 14 });
+  });
+  it('13 Tage: normale Empfehlung', () => {
+    const r = recommendFor(bank, bankEx, [s('a', '2026-11-01', [8, 7, 7])], { today: '2026-11-14' });
+    expect(r.reason).not.toBe('comeback');
+    expect(r.kg).toBe(60);
+  });
+  it('zählt die Pause vom ganzen Training, nicht pro Übung (seltene optionale Einheit)', () => {
+    const list = [s('a', '2026-11-01', [8, 7, 7]), s('b', '2026-11-19', [10, 10, 10], 30, 'latzug')];
+    expect(recommendFor(bank, bankEx, list, { today: '2026-11-22' }).reason).not.toBe('comeback');
+  });
+  it('war ↑ fällig: trotzdem vom letzten Gewicht aus leichter', () => {
+    expect(recommendFor(bank, bankEx, [s('a', '2026-11-01', [8, 8, 8])], { today: '2026-11-20' }).kg).toBe(55);
+  });
+  it('kleines Gewicht mit grossem Schritt: Gewicht halten statt einen ganzen Schritt runter', () => {
+    const seit = item({ exerciseId: 'seit', repMin: 10, repMax: 15, startKg: 5 });
+    const r = recommendFor(seit, { id: 'seit', stepKg: 1.25, bodyweight: false }, [s('a', '2026-11-01', [12, 11, 10], 5, 'seit')], { today: '2026-11-20' });
+    expect(r).toMatchObject({ trend: 'hold', reason: 'comeback', kg: 5, targets: [10, 10, 10] });
+  });
+  it('ohne heutiges Datum (z.B. Vorschau im Abschluss) kein Wiedereinstieg', () => {
+    expect(recommendFor(bank, bankEx, [s('a', '2026-11-01', [8, 7, 7])]).kg).toBe(60);
+  });
+});

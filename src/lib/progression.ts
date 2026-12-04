@@ -1,5 +1,6 @@
 import type { Exercise, PlanItem, Session, SetLog } from '../types';
 import { sortSessionsDesc } from './sessions';
+import { parseDate } from './format';
 
 export type Trend = 'up' | 'hold' | 'down' | 'new';
 
@@ -8,7 +9,7 @@ export type Trend = 'up' | 'hold' | 'down' | 'new';
  * first-set / twice = ↓; fatigue = ein schwacher Satz; new-weight = erste Einheit nach einer Steigerung;
  * progress = unter repMin, aber mehr Wdh. als davor.
  */
-export type Reason = 'first-set' | 'twice' | 'fatigue' | 'new-weight' | 'progress';
+export type Reason = 'first-set' | 'twice' | 'fatigue' | 'new-weight' | 'progress' | 'comeback';
 
 /** So viele Wdh. darf Satz 1 unter repMin liegen, ohne dass ↓ kommt (nach Steigerung oder mit Fortschritt). */
 export const FIRST_SET_TOLERANCE = 2;
@@ -34,6 +35,8 @@ export interface Recommendation {
   reason: Reason | null;
   /** Anzahl Einheiten mit gleichem Gewicht ohne Plus (0 = kein Stillstand) */
   stalled: number;
+  /** Tage seit dem letzten Training (nur beim Wiedereinstieg) */
+  gapDays?: number;
 }
 
 export type Range = Pick<PlanItem, 'sets' | 'repMin' | 'repMax'>;
@@ -178,9 +181,44 @@ export function recommend(
   return { trend, kg, targets, last, lastKg, reason, stalled: stallCount(list, item.sets) };
 }
 
+/** Ab so vielen Tagen ohne jedes Training startet die nächste Einheit leichter. */
+export const COMEBACK_DAYS = 14;
+/** So viel leichter beim Wiedereinstieg (auf ganze Schritte gerundet). */
+export const COMEBACK_DROP = 0.1;
+
+export interface RecOptions {
+  /** diese Einheit nicht mitzählen */
+  exclude?: string;
+  /** heutiges Datum (YYYY-MM-DD); ohne Datum kein Wiedereinstieg */
+  today?: string;
+}
+
 /** Empfehlung direkt aus dem Verlauf. */
-export function recommendFor(item: PlanItem, exercise: Pick<Exercise, 'id' | 'stepKg' | 'bodyweight'>, sessions: Session[], excludeSessionId?: string): Recommendation {
-  return recommend(item, exercise, recentPerformances(sessions, exercise.id, STALL_SESSIONS, excludeSessionId));
+export function recommendFor(item: PlanItem, exercise: Pick<Exercise, 'id' | 'stepKg' | 'bodyweight'>, sessions: Session[], opts: RecOptions = {}): Recommendation {
+  const rec = recommend(item, exercise, recentPerformances(sessions, exercise.id, STALL_SESSIONS, opts.exclude));
+  const gap = opts.today ? daysSinceTraining(sessions, opts.today, opts.exclude) : null;
+  return gap != null && gap >= COMEBACK_DAYS ? comeback(rec, item, exercise, gap) : rec;
+}
+
+/** Tage seit der letzten Einheit (egal welche), null ohne Verlauf. */
+export function daysSinceTraining(sessions: Session[], today: string, exclude?: string): number | null {
+  const last = sortSessionsDesc(sessions.filter((s) => s.id !== exclude))[0];
+  if (!last) return null;
+  return Math.round((parseDate(today).getTime() - parseDate(last.date).getTime()) / 86_400_000);
+}
+
+/**
+ * Nach langer Pause: vom letzten Gewicht (bzw. dem tieferen empfohlenen) rund 10 % weg, auf ganze Schritte
+ * gerundet; ist ein Schritt dafür zu gross, Gewicht halten. Ziel = repMin, kein Steigern.
+ */
+function comeback(rec: Recommendation, item: PlanItem, exercise: Pick<Exercise, 'stepKg'>, gapDays: number): Recommendation {
+  if (!rec.last) return rec;
+  const targets = Array.from({ length: Math.max(1, item.sets) }, () => item.repMin);
+  const base = rec.lastKg == null ? null : rec.kg == null ? rec.lastKg : Math.min(rec.kg, rec.lastKg);
+  if (!base) return { ...rec, trend: 'hold', targets, reason: 'comeback', stalled: 0, gapDays };
+  const drop = exercise.stepKg > 0 ? exercise.stepKg * Math.round((base * COMEBACK_DROP) / exercise.stepKg) : 0;
+  const kg = roundKg(Math.max(0, base - drop));
+  return { ...rec, trend: kg < (rec.lastKg ?? 0) ? 'down' : 'hold', kg, targets, reason: 'comeback', stalled: 0, gapDays };
 }
 
 /** Ab diesem Sprung (in % des Arbeitsgewichts) ist ein enger Wdh.-Bereich kaum zu halten. */

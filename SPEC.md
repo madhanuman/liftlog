@@ -59,6 +59,7 @@ So wird Fortschritt nie mit ↓ bestraft, und grosse Sprünge (z.B. 5 → 6.25 k
 
 - **Grosser Sprung:** Ist `stepKg` 15 % oder mehr des aktuellen Gewichts (letzte Einheit, sonst `startKg`), zeigt der Plan-Editor bei der Übung einen Hinweis mit einem breiteren Bereich (grob 2.5 % Last pro Wdh., z.B. 10–20 statt 10–15), per Tipp übernehmbar.
 - **Stillstand:** 3 Einheiten mit gleichem Gewicht, ohne dass die neueren die älteste übertreffen (Summe Wdh.) → Chip «→ Stillstand» mit Tipp (10 % leichter neu aufbauen oder Übung ersetzen).
+- **Wiedereinstieg:** Liegt das letzte Training (egal welche Einheit) 14 Tage oder länger zurück, gilt für jede Übung mit Historie: rund 10 % leichter als das zuletzt bewegte Gewicht, auf ganze `stepKg` gerundet (ist ein Schritt grösser als 10 %, bleibt das Gewicht), Ziel `sets × repMin`. Chip «Wiedereinstieg», Home zeigt «Wiedereinstieg nach x Tagen · rund 10 % leichter».
 - Im Training sind die Werte vorausgefüllt: Gewicht = empfohlenes Gewicht, Wdh. = Ziel pro Satz. Der Nutzer bestätigt nur noch oder passt mit ± an.
 - Die Empfehlung ist sichtbar als Chip: Lime **↑**, neutral **→**, Orange **↓**, dazu ein Satz Erklärung (z.B. «Letztes Mal 10 · 9 · 8. Schaffst du 3 × 10 (1 Wdh. darf fehlen), gehst du nächstes Mal auf 30 kg.»).
 - Gibt es noch keine Historie, gilt `startKg` aus dem Plan mit Ziel `repMin`.

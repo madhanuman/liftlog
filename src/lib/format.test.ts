@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fmtClock, fmtDateLong, fmtDateRel, fmtKg, fmtTime, fmtTimer, parseKg, recommendationText, shortName, splitName } from './format';
-import { recommend } from './progression';
+import { recommend, recommendFor } from './progression';
 import type { PlanItem } from '../types';
 
 describe('Format', () => {
@@ -60,6 +60,19 @@ describe('Format', () => {
     );
     expect(recommendationText(recommend(item, ex, [perf(6.25, 11, 10, 9), perf(6.25, 10, 9, 8)]), item, ex).text).toBe(
       'Letztes Mal 11 · 10 · 9. Mehr Wdh. als davor, darum nochmals 6.25 kg.',
+    );
+  });
+  it('Text beim Wiedereinstieg nach langer Pause', () => {
+    const item: PlanItem = { exerciseId: 'b', sets: 3, repMin: 6, repMax: 8, startKg: 60, restSec: 180, supersetWithNext: false, optional: false };
+    const ex = { id: 'b', stepKg: 2.5, bodyweight: false };
+    const sess = (kg: number, reps: number[]) => [{ id: 'a', date: '2026-11-01', workoutId: 'w', entries: [{ exerciseId: 'b', sets: reps.map((r) => ({ kg, reps: r })) }] }];
+    const down = recommendationText(recommendFor(item, ex, sess(60, [8, 7, 7]), { today: '2026-11-19' }), item, ex);
+    expect(down.chip).toEqual({ label: 'Wiedereinstieg', tone: 'hold' });
+    expect(down.text).toBe('Letztes Training vor 18 Tagen. Zum Wiedereinstieg 55 kg (rund 10 % leichter), Ziel 3 × 6.');
+    const small = { ...item, repMin: 10, repMax: 15 };
+    const smallEx = { id: 'b', stepKg: 1.25, bodyweight: false };
+    expect(recommendationText(recommendFor(small, smallEx, sess(5, [12, 11, 10]), { today: '2026-11-19' }), small, smallEx).text).toBe(
+      'Letztes Training vor 18 Tagen. Zum Wiedereinstieg nochmals 5 kg, Ziel 3 × 10.',
     );
   });
   it('Neue Übung ohne Werte', () => {

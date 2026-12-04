@@ -8,7 +8,12 @@ describe('Plan-Helfer', () => {
     expect(estimateMinutes(plan.workouts[0], 120)).toBe(55);
   });
   it('Zusammenfassung für Torso A aus dem Seed', () => {
-    expect(workoutSummary(plan, plan.workouts[0], seedSessions(plan))).toEqual({ up: 0, down: 1, hold: 2, fresh: 3 });
+    expect(workoutSummary(plan, plan.workouts[0], seedSessions(plan))).toEqual({ up: 0, down: 1, hold: 2, fresh: 3, comeback: 0 });
+  });
+  it('nach 3 Wochen Pause zählt die Zusammenfassung den Wiedereinstieg', () => {
+    // Seed: Torso A am 2.12. mit 3 Übungen geloggt
+    expect(workoutSummary(plan, plan.workouts[0], seedSessions(plan), '2026-12-23').comeback).toBe(3);
+    expect(workoutSummary(plan, plan.workouts[0], seedSessions(plan), '2026-12-10').comeback).toBe(0);
   });
   it('eindeutige IDs', () => {
     expect(uniqueId('Klimmzug assistiert', ['klimmzug-assistiert'])).toBe('klimmzug-assistiert-2');

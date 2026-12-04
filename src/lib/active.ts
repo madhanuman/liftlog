@@ -44,8 +44,9 @@ export interface ActiveSession {
   seq: number;
 }
 
-export function buildTargets(item: PlanItem, ex: Exercise, sessions: Session[]): { targets: SetLog[]; trend: Trend } {
-  const rec = recommendFor(item, ex, sessions);
+/** `today` = Datum der Einheit (für den Wiedereinstieg nach langer Pause). */
+export function buildTargets(item: PlanItem, ex: Exercise, sessions: Session[], today?: string): { targets: SetLog[]; trend: Trend } {
+  const rec = recommendFor(item, ex, sessions, { today });
   return { targets: rec.targets.map((reps) => ({ kg: rec.kg, reps })), trend: rec.trend };
 }
 
@@ -53,7 +54,7 @@ export function startSession(workout: Workout, plan: Plan, sessions: Session[], 
   const keyOf = (i: number) => `k${i}`;
   const items: ActiveItem[] = workout.items.map((it, i) => {
     const ex = plan.exercises.find((e) => e.id === it.exerciseId) ?? fallbackExercise(it.exerciseId);
-    const { targets, trend } = buildTargets(it, ex, sessions);
+    const { targets, trend } = buildTargets(it, ex, sessions, date);
     return {
       key: keyOf(i),
       exerciseId: it.exerciseId,
@@ -222,7 +223,7 @@ export function replaceItem(s: ActiveSession, key: string, ex: Exercise, session
     supersetWithNext: false,
     optional: old.optional,
   };
-  const { targets, trend } = buildTargets(planLike, ex, sessions);
+  const { targets, trend } = buildTargets(planLike, ex, sessions, s.date);
   const fresh: ActiveItem = {
     ...old,
     exerciseId: ex.id,

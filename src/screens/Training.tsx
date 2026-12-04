@@ -59,7 +59,7 @@ export function Training() {
   const superset = pairedWithNext(active.items, idx) || pairedWithPrev(active.items, idx);
   const partner = pairedWithNext(active.items, idx) ? active.items[idx + 1] : pairedWithPrev(active.items, idx) ? active.items[idx - 1] : null;
   const planItem = { exerciseId: it.exerciseId, sets: it.sets, repMin: it.repMin, repMax: it.repMax, startKg: it.startKg, restSec: it.restSec, supersetWithNext: false, optional: it.optional };
-  const rec = recommendFor(planItem, ex, sessions);
+  const rec = recommendFor(planItem, ex, sessions, { today: active.date });
   // Vorgaben stammen vom Start der Einheit (bleiben gleich, auch wenn der Verlauf inzwischen korrigiert wurde)
   const recText = recommendationText({ ...rec, trend: it.trend, kg: it.targets[0]?.kg ?? null, targets: it.targets.map((t) => t.reps) }, planItem, ex);
   const lastSet = last?.sets[setIdx] ?? null;

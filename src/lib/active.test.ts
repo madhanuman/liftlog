@@ -33,6 +33,19 @@ describe('startSession', () => {
   });
 });
 
+describe('startSession nach langer Pause', () => {
+  it('3 Wochen ohne Training: Vorwerte rund 10 % leichter (Iso-Lateral 60 → 55 kg)', () => {
+    const s = startSession(w('torso-a'), plan, history, 0, '2026-12-23');
+    expect(s.items[0].trend).toBe('down');
+    expect(s.items[0].targets[0]).toEqual({ kg: 55, reps: 6 });
+  });
+  it('Ersetzen nutzt das Datum der Einheit ebenfalls', () => {
+    const s = startSession(w('torso-a'), plan, history, 0, '2026-12-23');
+    const r = replaceItem(s, s.items[2].key, ex('iso-lateral-druecken'), history);
+    expect(r.items[2].targets[0].kg).toBe(55);
+  });
+});
+
 describe('Ablauf mit Pausen und Supersatz', () => {
   it('normale Übung: Pause = restSec, nach dem letzten Satz zur nächsten Übung', () => {
     let s = startSession(w('torso-a'), plan, [], 0, 'd');

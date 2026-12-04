@@ -144,6 +144,13 @@ export function recommendationText(rec: Recommendation, item: PlanItem, ex: Pick
       text: `Noch keine Werte. ${rec.kg ? `Start mit ${fmtKg(rec.kg)} kg` : ex.bodyweight ? 'Start mit Körpergewicht' : 'Startgewicht wählen'}, Ziel ${item.sets} × ${item.repMin}.`,
     };
   }
+  if (rec.reason === 'comeback') {
+    const lighter = rec.trend === 'down' ? `${unit(rec.kg)} (rund 10 % leichter)` : `nochmals ${unit(rec.kg)}`;
+    return {
+      chip: { label: 'Wiedereinstieg', tone: 'hold' },
+      text: `Letztes Training vor ${rec.gapDays} Tagen. Zum Wiedereinstieg ${lighter}, Ziel ${item.sets} × ${item.repMin}.`,
+    };
+  }
   const last = `Letztes Mal ${joinReps(rec.last.sets.map((s) => s.reps))}`;
   if (rec.trend === 'up') {
     return {

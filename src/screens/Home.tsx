@@ -7,7 +7,8 @@ import { go } from '../state/router';
 import { discardWorkout, skipOptionalInCycle, startWorkout, useApp } from '../state/store';
 import { nextWorkoutId, plannedCount, doneEntries, sessionsThisWeek, sortSessionsDesc } from '../lib/sessions';
 import { estimateMinutes, workoutSummary } from '../lib/planUtil';
-import { fmtClock, fmtDateRel } from '../lib/format';
+import { fmtClock, fmtDateRel, localDate } from '../lib/format';
+import { daysSinceTraining } from '../lib/progression';
 import { currentIndex } from '../lib/active';
 import { unlockAudio } from '../lib/sound';
 import type { Workout } from '../types';
@@ -25,7 +26,9 @@ export function Home() {
 
   const heroId = active ? active.workoutId : picked ?? nextId;
   const hero = plan.workouts.find((w) => w.id === heroId) ?? plan.workouts[0];
-  const summary = useMemo(() => (hero ? workoutSummary(plan, hero, sessions) : null), [plan, hero, sessions]);
+  const today = localDate(new Date(now));
+  const summary = useMemo(() => (hero ? workoutSummary(plan, hero, sessions, today) : null), [plan, hero, sessions, today]);
+  const gap = daysSinceTraining(sessions, today);
   const cycle = plan.cycle.map((id) => plan.workouts.find((w) => w.id === id)).filter((w): w is Workout => !!w);
   const last = sortSessionsDesc(sessions)[0];
   const lastWorkout = last && plan.workouts.find((w) => w.id === last.workoutId);
@@ -113,13 +116,19 @@ export function Home() {
                   {active ? 'Weiter' : 'Start'}
                 </button>
               </div>
-              {summary && (
+              {summary && summary.comeback > 0 ? (
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  {summary.up > 0 && <span className="chip" style={TONE.up}>↑ {summary.up} steigern</span>}
-                  {summary.down > 0 && <span className="chip" style={TONE.down}>↓ {summary.down} reduzieren</span>}
-                  {summary.hold > 0 && <span className="chip" style={TONE.hold}>{summary.hold} halten</span>}
-                  {summary.fresh > 0 && <span className="chip" style={TONE.hold}>{summary.fresh} neu</span>}
+                  <span className="chip" style={TONE.hold}>Wiedereinstieg nach {gap} Tagen · rund 10 % leichter</span>
                 </div>
+              ) : (
+                summary && (
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    {summary.up > 0 && <span className="chip" style={TONE.up}>↑ {summary.up} steigern</span>}
+                    {summary.down > 0 && <span className="chip" style={TONE.down}>↓ {summary.down} reduzieren</span>}
+                    {summary.hold > 0 && <span className="chip" style={TONE.hold}>{summary.hold} halten</span>}
+                    {summary.fresh > 0 && <span className="chip" style={TONE.hold}>{summary.fresh} neu</span>}
+                  </div>
+                )
               )}
             </div>
           </Img>
