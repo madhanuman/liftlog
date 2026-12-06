@@ -13,9 +13,13 @@ describe('Zyklus', () => {
   it('ohne Historie: Torso A', () => {
     expect(nextWorkoutId(plan, [])).toBe('torso-a');
   });
-  it('halbe Einheit zählt nicht (Seed: Torso A 3 von 6 → wieder Torso A)', () => {
-    expect(countsForCycle(sess('a', '2026-12-02', 'torso-a', 3), plan)).toBe(false);
-    expect(nextWorkoutId(plan, [sess('a', '2026-12-02', 'torso-a', 3)])).toBe('torso-a');
+  it('abgebrochene Einheit zählt trotzdem (Seed: Torso A 3 von 6 → Limbs A)', () => {
+    expect(countsForCycle(sess('a', '2026-12-02', 'torso-a', 3))).toBe(true);
+    expect(nextWorkoutId(plan, [sess('a', '2026-12-02', 'torso-a', 1)])).toBe('limbs-a');
+  });
+  it('ohne eine erledigte Übung zählt die Einheit nicht', () => {
+    expect(countsForCycle(sess('a', '2026-12-02', 'torso-a', 0))).toBe(false);
+    expect(nextWorkoutId(plan, [sess('a', '2026-12-02', 'torso-a', 0)])).toBe('torso-a');
   });
   it('Torso A → Limbs A → Torso B → Limbs B → Torso A', () => {
     expect(nextWorkoutId(plan, [sess('a', '2026-12-01', 'torso-a', 6)])).toBe('limbs-a');
@@ -29,7 +33,7 @@ describe('Zyklus', () => {
     expect(nextWorkoutId(plan, list, 'other')).toBe('limbs-b');
   });
   it('nimmt die neueste zählende Einheit', () => {
-    const list = [sess('a', '2026-11-28', 'torso-a', 6), sess('b', '2026-11-30', 'limbs-a', 9, 9), sess('c', '2026-12-02', 'torso-b', 2)];
+    const list = [sess('a', '2026-11-28', 'torso-a', 6), sess('b', '2026-11-30', 'limbs-a', 9, 9), sess('c', '2026-12-02', 'torso-b', 0)];
     expect(nextWorkoutId(plan, list)).toBe('torso-b');
   });
 });

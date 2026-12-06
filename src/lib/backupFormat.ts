@@ -1,6 +1,7 @@
 import type { BackupFile, Plan, Session, Settings } from '../types';
 import { DEFAULT_SETTINGS } from '../types';
 import { sortSessionsDesc } from './sessions';
+import { entryBaseKg } from './machine';
 
 export function buildBackup(plan: Plan, settings: Settings, sessions: Session[], updatedAt: string, deleted: Record<string, string> = {}): BackupFile {
   return {
@@ -95,15 +96,22 @@ function csvCell(v: string | number): string {
   return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
-/** CSV: Datum;Einheit;Übung;Satz;kg;Wdh. (Semikolon für Excel de-CH, Punkt als Dezimaltrenner) */
+/**
+ * CSV: Datum;Einheit;Übung;Satz;kg;Wdh.;Gesamt kg (Semikolon für Excel de-CH, Punkt als Dezimaltrenner).
+ * kg wie eingetragen (bei Maschinen mit Grundgewicht nur die Scheiben), Gesamt kg mit Grundgewicht.
+ */
 export function toCsv(plan: Plan, sessions: Session[]): string {
-  const exName = (id: string) => plan.exercises.find((e) => e.id === id)?.name ?? id;
+  const exById = new Map(plan.exercises.map((e) => [e.id, e]));
   const wName = (s: Session) => plan.workouts.find((w) => w.id === s.workoutId)?.name ?? s.workoutName ?? s.workoutId;
-  const rows = [['Datum', 'Einheit', 'Übung', 'Satz', 'kg', 'Wdh.']];
+  const rows = [['Datum', 'Einheit', 'Übung', 'Satz', 'kg', 'Wdh.', 'Gesamt kg']];
   for (const s of sortSessionsDesc(sessions).reverse()) {
     for (const e of s.entries) {
+      const ex = exById.get(e.exerciseId);
+      const base = entryBaseKg(e, ex);
       e.sets.forEach((set, i) => {
-        rows.push([s.date, wName(s), exName(e.exerciseId), String(i + 1), set.kg == null ? '' : String(set.kg), String(set.reps)]);
+        const kg = set.kg == null ? '' : String(set.kg);
+        const total = set.kg == null ? '' : String(Math.round((set.kg + base) * 100) / 100);
+        rows.push([s.date, wName(s), ex?.name ?? e.exerciseId, String(i + 1), kg, String(set.reps), total]);
       });
     }
   }

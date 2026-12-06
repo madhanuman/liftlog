@@ -129,16 +129,15 @@ export function exercisesWithHistory(sessions: Session[]): string[] {
   return out;
 }
 
-/** Eine Einheit zählt für den Zyklus, wenn mehr als die Hälfte der Übungen erledigt ist. */
-export function countsForCycle(s: Session, plan?: Plan): boolean {
-  const total = plannedCount(s, plan);
-  return doneEntries(s).length * 2 > total;
+/** Eine Einheit zählt für den Zyklus, sobald eine Übung erledigt ist, auch wenn sie früher beendet wurde. */
+export function countsForCycle(s: Session): boolean {
+  return doneEntries(s).length > 0;
 }
 
 export function nextWorkoutId(plan: Plan, sessions: Session[], skipAfter?: string | null): string | null {
   const cycle = plan.cycle.filter((id) => plan.workouts.some((w) => w.id === id));
   if (!cycle.length) return plan.workouts[0]?.id ?? null;
-  const last = sortSessionsDesc(sessions).find((s) => cycle.includes(s.workoutId) && countsForCycle(s, plan));
+  const last = sortSessionsDesc(sessions).find((s) => cycle.includes(s.workoutId) && countsForCycle(s));
   if (!last) return cycle[0];
   const idx = cycle.indexOf(last.workoutId);
   let next = cycle[(idx + 1) % cycle.length];
@@ -151,7 +150,7 @@ export function nextWorkoutId(plan: Plan, sessions: Session[], skipAfter?: strin
 
 /** Letzte Einheit, die für den Zyklus zählt (für «Überspringen»). */
 export function lastCycleSession(plan: Plan, sessions: Session[]): Session | null {
-  return sortSessionsDesc(sessions).find((s) => plan.cycle.includes(s.workoutId) && countsForCycle(s, plan)) ?? null;
+  return sortSessionsDesc(sessions).find((s) => plan.cycle.includes(s.workoutId) && countsForCycle(s)) ?? null;
 }
 
 export interface MuscleSets {

@@ -13,6 +13,8 @@ export interface Exercise {
   focus?: Focus | null;
   stepKg: number;
   bodyweight: boolean;
+  /** Grundgewicht der Maschine (Schlitten, Hebel). Eingetragen werden nur die Scheiben, die Statistik zählt es dazu. */
+  baseKg?: number;
   custom?: boolean;
 }
 
@@ -61,6 +63,8 @@ export interface Entry {
   plannedSets?: number;
   repMin?: number;
   repMax?: number;
+  /** Grundgewicht der Maschine beim Training (fehlt bei älteren Einträgen: dann gilt das aktuelle der Übung) */
+  baseKg?: number;
 }
 
 export interface Session {
@@ -103,7 +107,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sound: true,
   keepAwake: true,
   soundInSilent: false,
-  defaultRestSec: 120,
+  defaultRestSec: 180,
   defaultStepKg: 2.5,
   repo: 'madhanuman/liftlog-data',
   cycleSkipAfter: null,

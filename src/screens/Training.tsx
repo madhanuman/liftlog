@@ -7,6 +7,7 @@ import { discardWorkout, editSet, finishWorkout, logSet, skipCurrent, useApp } f
 import { currentIndex, currentItem, pairedWithNext, pairedWithPrev, restLeftMs } from '../lib/active';
 import { lastPerformance, recommendFor, roundKg } from '../lib/progression';
 import { exById } from '../lib/planUtil';
+import { currentBaseKg } from '../lib/machine';
 import { fmtClock, fmtKg, fmtTimer, parseKg, recommendationText, repRange, shortName, splitName } from '../lib/format';
 import { unlockAudio } from '../lib/sound';
 import type { SetLog } from '../types';
@@ -20,7 +21,7 @@ export function Training() {
 
   const it = active ? currentItem(active) : null;
   const ex = it ? exById(plan, it.exerciseId) : null;
-  const last = useMemo(() => (ex ? lastPerformance(sessions, ex.id) : null), [ex, sessions]);
+  const last = useMemo(() => (ex ? lastPerformance(sessions, ex) : null), [ex, sessions]);
   const setIdx = editIdx ?? it?.logged.length ?? 0;
 
   const initial = (): SetLog => {
@@ -69,6 +70,7 @@ export function Training() {
   const editing = editIdx != null;
   const kgStr = fmtKg(draft.kg ?? 0);
   const kgSize = kgStr.length > 4 ? 48 : 60;
+  const machineBase = currentBaseKg(ex);
 
   const setKg = (kg: number | null) => setDraft((d) => ({ ...d, kg: kg == null ? null : Math.max(0, roundKg(kg)) }));
   const setReps = (reps: number) => setDraft((d) => ({ ...d, reps: Math.max(0, Math.min(99, Math.round(reps))) }));
@@ -106,7 +108,12 @@ export function Training() {
       return;
     }
     const doneCount = new Set(active.items.filter((x) => x.logged.length).map((x) => x.slot)).size;
-    const ok = await ask({ title: 'Einheit beenden?', text: `${doneCount} von ${active.slotCount} Übungen erledigt. Offene Übungen gelten als nicht gemacht.`, ok: 'Beenden', cancel: 'Weiter trainieren' });
+    const ok = await ask({
+      title: 'Einheit speichern?',
+      text: `${doneCount} von ${active.slotCount} Übungen erledigt. Die Einheit wird gespeichert und zählt, offene Übungen fallen heute weg.`,
+      ok: 'Speichern',
+      cancel: 'Weiter trainieren',
+    });
     if (!ok) return;
     await finishWorkout();
     go('abschluss', true);
@@ -182,7 +189,7 @@ export function Training() {
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12 }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <span style={{ fontSize: 12, fontWeight: 600, color: C.text2 }}>{ex.bodyweight ? 'Zusatzgewicht · kg' : 'Gewicht · kg'}</span>
+              <span style={{ fontSize: 12, fontWeight: 600, color: C.text2 }}>{ex.bodyweight ? 'Zusatzgewicht · kg' : machineBase > 0 ? 'Scheiben · kg' : 'Gewicht · kg'}</span>
               <EditableNumber
                 label="Gewicht in kg"
                 value={kgStr}
@@ -236,6 +243,19 @@ export function Training() {
               </div>
             </div>
           </div>
+          {machineBase > 0 && (
+            <button
+              className="a"
+              onClick={() => go(`plan/uebung/${ex.id}`)}
+              aria-label={`Grundgewicht der Maschine ${fmtKg(machineBase)} kg, gesamt ${fmtKg(roundKg((draft.kg ?? 0) + machineBase))} kg. Grundgewicht ändern`}
+              style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '10px 12px', borderRadius: 16, background: 'rgba(14,26,20,.05)', fontSize: 13, fontWeight: 600, color: C.text2, textAlign: 'left' }}
+            >
+              <span>
+                + {fmtKg(machineBase)} kg Grundgewicht = <span style={{ color: C.ink, fontWeight: 700 }}>{fmtKg(roundKg((draft.kg ?? 0) + machineBase))} kg gesamt</span>
+              </span>
+              <Icon name="chevron" size={16} />
+            </button>
+          )}
         </div>
 
         {/* Polster oben/unten für die vergrösserte Tippfläche (.hit), Position bleibt gleich */}

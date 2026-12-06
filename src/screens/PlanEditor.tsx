@@ -1,12 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { BackButton, Redirect, Sheet, SheetHead, Switch, useConfirm } from '../components/ui';
+import { BackButton, EditableNumber, Redirect, Sheet, SheetHead, Switch, useConfirm } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { Img } from '../components/Img';
 import { ImageEditor } from '../components/ImageEditor';
 import { go } from '../state/router';
 import { getState, savePlan, saveWorkout, useApp } from '../state/store';
 import { exById, uniqueId } from '../lib/planUtil';
-import { baseName, fmtKg, fmtRest, repRange } from '../lib/format';
+import { baseName, fmtKg, fmtRest, parseKg, repRange } from '../lib/format';
+import { currentBaseKg } from '../lib/machine';
 import { jumpHint, roundKg } from '../lib/progression';
 import type { Exercise, Plan, PlanItem, Session, Workout } from '../types';
 import { C, TONE } from '../theme';
@@ -39,7 +40,7 @@ function Card({ children, pad = '4px 14px' }: { children: ReactNode; pad?: strin
 
 const sep = { borderTop: '1px solid rgba(14,26,20,.07)' };
 
-function Step({ label, value, onDec, onInc, first, hint }: { label: string; value: string; onDec: () => void; onInc: () => void; first?: boolean; hint?: string }) {
+function Step({ label, value, onDec, onInc, first, hint, onEdit }: { label: string; value: string; onDec: () => void; onInc: () => void; first?: boolean; hint?: string; onEdit?: (text: string) => void }) {
   return (
     <div className="set" style={first ? undefined : sep}>
       <span style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
@@ -50,9 +51,15 @@ function Step({ label, value, onDec, onInc, first, hint }: { label: string; valu
         <button className="cb" onClick={onDec} aria-label={`${label} weniger`} style={{ border: 0, background: 'rgba(14,26,20,.06)' }}>
           <Icon name="minus" size={16} sw={2.4} />
         </button>
-        <span className="dot" style={{ fontSize: 22, minWidth: 58, textAlign: 'center' }}>
-          {value}
-        </span>
+        {onEdit ? (
+          <span style={{ width: 58, display: 'flex', justifyContent: 'center' }}>
+            <EditableNumber label={label} value={value} className="dot" onCommit={onEdit} style={{ fontSize: 22, textAlign: 'center' }} />
+          </span>
+        ) : (
+          <span className="dot" style={{ fontSize: 22, minWidth: 58, textAlign: 'center' }}>
+            {value}
+          </span>
+        )}
         <button className="cb" onClick={onInc} aria-label={`${label} mehr`} style={{ border: 0, background: 'rgba(14,26,20,.06)' }}>
           <Icon name="plus" size={16} sw={2.4} />
         </button>
@@ -230,7 +237,7 @@ function ItemCard({ it, i, w, plan, sessions, onChange, onMove, onRemove }: { it
       )}
       <Step
         label={ex.bodyweight ? 'Zusatz kg' : 'Start kg'}
-        hint="ohne Verlauf"
+        hint={currentBaseKg(ex) > 0 ? 'Scheiben, ohne Verlauf' : 'ohne Verlauf'}
         value={it.startKg == null ? '–' : fmtKg(it.startKg)}
         onDec={() => onChange({ startKg: it.startKg == null ? null : roundKg(Math.max(0, it.startKg - step)) || (ex.bodyweight ? null : 0) })}
         onInc={() => onChange({ startKg: roundKg((it.startKg ?? 0) + step) })}
@@ -317,7 +324,7 @@ export function WorkoutEdit({ id }: { id: string }) {
   const addItem = (exerciseId: string) => {
     setPicker(false);
     const ex = exById(getState().plan, exerciseId);
-    save({ items: [...w.items, { exerciseId, sets: 3, repMin: 8, repMax: 12, startKg: ex.bodyweight ? null : 0, restSec: null, supersetWithNext: false, optional: false }] });
+    save({ items: [...w.items, { exerciseId, sets: 2, repMin: 8, repMax: 12, startKg: ex.bodyweight ? null : 0, restSec: null, supersetWithNext: false, optional: false }] });
   };
 
   return (
@@ -452,6 +459,19 @@ export function ExerciseEdit({ id }: { id: string }) {
             onDec={() => save({ stepKg: STEPS[Math.max(0, stepIdx - 1)] })}
             onInc={() => save({ stepKg: STEPS[Math.min(STEPS.length - 1, stepIdx + 1)] })}
           />
+          {!ex.bodyweight && (
+            <Step
+              label="Grundgewicht"
+              hint="leere Maschine · du loggst nur die Scheiben"
+              value={fmtKg(ex.baseKg ?? 0)}
+              onDec={() => save({ baseKg: roundKg(Math.max(0, (ex.baseKg ?? 0) - 2.5)) })}
+              onInc={() => save({ baseKg: roundKg((ex.baseKg ?? 0) + 2.5) })}
+              onEdit={(t) => {
+                const v = parseKg(t);
+                if (v != null) save({ baseKg: v });
+              }}
+            />
+          )}
           <Toggle label="Körpergewicht" hint="nur Wdh., Zusatzgewicht optional" on={ex.bodyweight} onChange={(v) => save({ bodyweight: v })} />
         </Card>
 

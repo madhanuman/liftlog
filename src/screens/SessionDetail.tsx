@@ -6,6 +6,7 @@ import { deleteSession, saveSession, useApp } from '../state/store';
 import { exById } from '../lib/planUtil';
 import { baseName, fmtDateLong, fmtDuration, fmtKg, parseKg, repRange } from '../lib/format';
 import { setCount, volume } from '../lib/sessions';
+import { entryBaseKg, withTotals } from '../lib/machine';
 import type { Session, SetLog } from '../types';
 import { C, TONE } from '../theme';
 
@@ -69,7 +70,7 @@ export function SessionDetail({ id }: { id: string }) {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
           {[
             ['Dauer', s.durationSec ? fmtDuration(s.durationSec) : '–'],
-            ['Volumen kg', String(volume(s))],
+            ['Volumen kg', String(volume(withTotals([s], plan)[0]))],
             ['Sätze', String(setCount(s))],
           ].map(([label, value]) => (
             <div key={label} className="g" style={{ borderRadius: 22, padding: 12, display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
@@ -85,6 +86,7 @@ export function SessionDetail({ id }: { id: string }) {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {s.entries.map((e, ei) => {
             const ex = exById(plan, e.exerciseId);
+            const base = entryBaseKg(e, ex);
             return (
               <div key={`${e.exerciseId}-${ei}`} className="g" style={{ borderRadius: 24, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 10 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
@@ -95,6 +97,9 @@ export function SessionDetail({ id }: { id: string }) {
                     </span>
                   )}
                 </div>
+                {base > 0 && e.sets.length > 0 && (
+                  <span style={{ fontSize: 12, fontWeight: 500, color: C.text3, marginTop: -6 }}>kg = Scheiben, dazu {fmtKg(base)} kg Grundgewicht der Maschine</span>
+                )}
                 {e.skipped && !e.sets.length && <span style={{ fontSize: 13, fontWeight: 500, color: C.text3 }}>übersprungen</span>}
                 {e.sets.map((set, si) => (
                   <div key={si} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>

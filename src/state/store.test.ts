@@ -2,7 +2,7 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import { kv, sessionsDb } from '../data/db';
-import { discardWorkout, endDeload, getState, rescueBackup, setupFresh, snoozeDeload, startDeload, startWorkout, updateSettings } from './store';
+import { discardWorkout, endDeload, finishWorkout, getState, logSet, rescueBackup, savePlan, setupFresh, snoozeDeload, startDeload, startWorkout, updateSettings } from './store';
 import { addDays, localDate } from '../lib/format';
 import type { Plan, Session } from '../types';
 
@@ -28,17 +28,31 @@ describe('leichte Woche', () => {
     await startDeload();
     await startWorkout('ganzkoerper-a');
     expect(getState().active?.deload).toBe(true);
-    expect(getState().active?.items[0].sets).toBe(2);
+    expect(getState().active?.items[0].sets).toBe(1); // 2 Sätze im Plan → 1
     await discardWorkout();
     await endDeload();
     expect(getState().settings.deloadUntil).toBeNull();
     await startWorkout('ganzkoerper-a');
     expect(getState().active?.deload).toBeUndefined();
-    expect(getState().active?.items[0].sets).toBe(3);
+    expect(getState().active?.items[0].sets).toBe(2);
     await discardWorkout();
   });
   it('«Später»: eine Woche Ruhe ab heute', async () => {
     await snoozeDeload();
     expect(getState().settings.deloadSnoozeUntil).toBe(addDays(localDate(), 7));
+  });
+});
+
+describe('Grundgewicht', () => {
+  it('beim Speichern hält die Einheit das Grundgewicht der Maschine fest', async () => {
+    await setupFresh();
+    await updateSettings({ keepAwake: false });
+    const p = getState().plan;
+    await savePlan({ ...p, exercises: p.exercises.map((e) => (e.id === 'iso-lateral-druecken' ? { ...e, baseKg: 8 } : e)) });
+    await startWorkout('ganzkoerper-a');
+    await logSet({ kg: 40, reps: 8 });
+    await finishWorkout();
+    const saved = getState().sessions.find((x) => x.id === getState().finish?.sessionId)!;
+    expect(saved.entries.find((e) => e.exerciseId === 'iso-lateral-druecken')).toMatchObject({ baseKg: 8, sets: [{ kg: 40, reps: 8 }] });
   });
 });

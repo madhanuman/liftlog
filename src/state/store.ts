@@ -13,6 +13,7 @@ import {
   skipItem, startRest, startSession, toggleRestPause, toSession, type ActiveSession, type Change,
 } from '../lib/active';
 import { lastCycleSession } from '../lib/sessions';
+import { stampBaseKg } from '../lib/machine';
 import { deloadActive, endDeloadPatch, snoozeDeloadPatch, startDeloadPatch } from '../lib/deload';
 import { keepAwake } from '../lib/wakelock';
 import { setSoundInSilent } from '../lib/sound';
@@ -321,7 +322,7 @@ export async function restEnd(): Promise<void> {
 export async function finishWorkout(): Promise<void> {
   const a = state.active;
   if (!a) return;
-  const session = toSession(a, Date.now());
+  const session = stampBaseKg(toSession(a, Date.now()), state.plan);
   const workout = state.plan.workouts.find((w) => w.id === a.workoutId);
   const changes = workout ? detectChanges(a, workout) : [];
   const names: Record<string, string> = {};

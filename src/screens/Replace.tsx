@@ -24,7 +24,7 @@ export function Replace() {
   const ex = it ? exById(plan, it.exerciseId) : null;
 
   const lastLabel = (id: string) => {
-    const l = lastPerformance(sessions, id);
+    const l = lastPerformance(sessions, exById(plan, id));
     if (!l) return 'Neu · Startgewicht wählen';
     const kg = workingKg(l.sets);
     const reps = Math.max(...l.sets.filter((s) => (s.kg ?? null) === kg).map((s) => s.reps));

@@ -7,6 +7,7 @@ import { setCount, volume } from '../lib/sessions';
 import { recommendFor } from '../lib/progression';
 import { sessionRecords, type PersonalRecord } from '../lib/records';
 import { exById } from '../lib/planUtil';
+import { entryBaseKg, withTotals } from '../lib/machine';
 import { baseName, fmtDateLong, fmtDateShort, fmtDuration, fmtKg, localDate, shortName } from '../lib/format';
 import { deloadActive } from '../lib/deload';
 import type { Change } from '../lib/active';
@@ -23,9 +24,11 @@ function changeText(c: Change, plan: Plan, names: Record<string, string>): { tit
   return { title: 'Reihenfolge geändert', sub: 'Heute anders trainiert. Soll das so bleiben?' };
 }
 
-function recordLabel(x: PersonalRecord): string {
-  if (x.kind === 'kg') return `Neu: ${fmtKg(x.kg)} kg × ${x.reps}`;
-  return x.kg ? `+${x.reps - x.prev} Wdh. bei ${fmtKg(x.kg)} kg` : `+${x.reps - x.prev} Wdh. (${x.reps})`;
+/** Rekorde zählen mit Gesamtgewicht; bei Maschinen mit Grundgewicht steht «gesamt» dabei. */
+function recordLabel(x: PersonalRecord, machine: boolean): string {
+  const kg = `${fmtKg(x.kg)} kg${machine ? ' gesamt' : ''}`;
+  if (x.kind === 'kg') return `Neu: ${kg} × ${x.reps}`;
+  return x.kg ? `+${x.reps - x.prev} Wdh. bei ${kg}` : `+${x.reps - x.prev} Wdh. (${x.reps})`;
 }
 
 export function Finish() {
@@ -50,7 +53,11 @@ export function Finish() {
     return list.sort((a, b) => rank[a.trend] - rank[b.trend]);
   }, [session, plan, sessions]);
 
-  const records = useMemo(() => (session ? sessionRecords(sessions, session) : []), [sessions, session]);
+  // Statistik mit Gesamtgewicht (Scheiben + Grundgewicht der Maschine)
+  const totals = useMemo(() => withTotals(sessions, plan), [sessions, plan]);
+  const totalSession = session ? (totals.find((s) => s.id === session.id) ?? null) : null;
+  const records = useMemo(() => (totalSession ? sessionRecords(totals, totalSession) : []), [totals, totalSession]);
+  const onMachine = (id: string) => !!session?.entries.some((e) => e.exerciseId === id && entryBaseKg(e, exById(plan, id)) > 0);
 
   if (!finish || !session) return <div className="screen plain" />;
 
@@ -83,7 +90,7 @@ export function Finish() {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
             {[
               ['Dauer', fmtDuration(session.durationSec ?? 0)],
-              ['Volumen kg', String(volume(session))],
+              ['Volumen kg', String(volume(totalSession ?? session))],
               ['Sätze', String(setCount(session))],
             ].map(([label, value]) => (
               <div key={label} className="g" style={{ borderRadius: 22, padding: 12, display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
@@ -102,7 +109,7 @@ export function Finish() {
                 <div key={x.exerciseId} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                   <span style={{ fontSize: 14, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{shortName(exById(plan, x.exerciseId))}</span>
                   <span className="chip" style={{ ...TONE.up, padding: '4px 10px', flexShrink: 0 }}>
-                    {recordLabel(x)}
+                    {recordLabel(x, onMachine(x.exerciseId))}
                   </span>
                 </div>
               ))}

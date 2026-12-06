@@ -311,3 +311,33 @@ describe('Leichte Woche und Erholung', () => {
     expect(recommendFor(bank, bankEx, stalled, { today: '2026-11-16' }).stalled).toBe(3);
   });
 });
+
+describe('Grundgewicht: Verlauf auf die aktuelle Maschine umgerechnet', () => {
+  const press = item({ exerciseId: 'beinpresse', repMin: 8, repMax: 12, startKg: 40 });
+  const s = (id: string, date: string, kg: number, reps: number[], baseKg?: number): Session => ({
+    id, date, workoutId: 'w',
+    entries: [{ exerciseId: 'beinpresse', sets: sets(kg, ...reps), plannedSets: 3, repMin: 8, repMax: 12, ...(baseKg != null ? { baseKg } : {}) }],
+  });
+  const hack = { id: 'beinpresse', stepKg: 2.5, bodyweight: false, baseKg: 27.5 };
+
+  it('gleiche Maschine oder ältere Einträge: Scheiben wie eingetragen', () => {
+    expect(lastPerformance([s('a', '2026-12-01', 40, [10, 10, 9])], hack)!.sets[0].kg).toBe(40);
+    expect(lastPerformance([s('a', '2026-12-01', 40, [10, 10, 9], 27.5)], hack)!.sets[0].kg).toBe(40);
+  });
+  it('andere Maschine: gleiches Gesamtgewicht, auf den Schritt gerundet', () => {
+    const hist = [s('a', '2026-12-01', 40, [10, 10, 9], 27.5)];
+    expect(lastPerformance(hist, { ...hack, baseKg: 0 })!.sets[0].kg).toBe(67.5);
+    expect(lastPerformance(hist, { ...hack, baseKg: 8 })!.sets[0].kg).toBe(60); // 67.5 − 8 = 59.5 → 60
+    expect(recommendFor(press, { ...hack, baseKg: 0 }, hist).kg).toBe(67.5);
+  });
+  it('Wiedereinstieg: 10 % vom Gesamtgewicht', () => {
+    // 40 + 27.5 = 67.5 → 10 % ≈ 6.75 → 3 Schritte = 7.5 → 32.5 kg Scheiben
+    expect(recommendFor(press, hack, [s('a', '2026-11-01', 40, [10, 10, 9], 27.5)], { today: '2026-11-20' }).kg).toBe(32.5);
+  });
+  it('grosser Sprung zählt vom Gesamtgewicht', () => {
+    // 2.5 kg auf 10 kg Scheiben = 25 %, auf 10 + 27.5 kg gesamt nur 7 %
+    const leg = { repMin: 8, repMax: 12, startKg: 10 };
+    expect(jumpHint(leg, { id: 'beinpresse', stepKg: 2.5 }, [])).toMatchObject({ pct: 25 });
+    expect(jumpHint(leg, { id: 'beinpresse', stepKg: 2.5, baseKg: 27.5 }, [])).toBeNull();
+  });
+});

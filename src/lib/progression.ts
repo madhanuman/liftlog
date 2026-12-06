@@ -1,6 +1,7 @@
-import type { Exercise, PlanItem, Session, SetLog } from '../types';
+import type { Entry, Exercise, PlanItem, Session, SetLog } from '../types';
 import { sortSessionsDesc } from './sessions';
 import { daysBetween } from './format';
+import { currentBaseKg, entryBaseKg } from './machine';
 
 export type Trend = 'up' | 'hold' | 'down' | 'new';
 
@@ -42,6 +43,9 @@ export interface Recommendation {
 }
 
 export type Range = Pick<PlanItem, 'sets' | 'repMin' | 'repMax'>;
+
+/** Übung für den Verlauf: mit Grundgewicht werden frühere Einheiten auf die aktuelle Maschine umgerechnet. */
+export type ExerciseRef = Pick<Exercise, 'id' | 'stepKg'> & Partial<Pick<Exercise, 'baseKg' | 'bodyweight'>>;
 
 /** Ab so vielen Einheiten ohne Plus beim gleichen Gewicht gilt es als Stillstand. */
 export const STALL_SESSIONS = 3;
@@ -127,8 +131,11 @@ export function deloadSets(sets: number): number {
 /**
  * Letzte Einheiten dieser Übung, neueste zuerst (unabhängig von der Einheit im Plan).
  * Einheiten der leichten Woche zählen nicht; was vor einer Erholung liegt, ist markiert.
+ * Mit Übung statt ID: kg in Scheiben der aktuellen Maschine (gleiches Gesamtgewicht, auf den Schritt gerundet).
  */
-export function recentPerformances(sessions: Session[], exerciseId: string, n = STALL_SESSIONS, excludeSessionId?: string): LastPerformance[] {
+export function recentPerformances(sessions: Session[], exercise: string | ExerciseRef, n = STALL_SESSIONS, excludeSessionId?: string): LastPerformance[] {
+  const exerciseId = typeof exercise === 'string' ? exercise : exercise.id;
+  const onMachine = typeof exercise === 'string' ? (sets: SetLog[]) => sets : toCurrentMachine(exercise);
   const out: LastPerformance[] = [];
   let newer: Session | null = null;
   let broke = false;
@@ -139,14 +146,26 @@ export function recentPerformances(sessions: Session[], exerciseId: string, n = 
     if (s.deload) continue;
     const e = s.entries.find((en) => en.exerciseId === exerciseId && en.sets.length > 0);
     if (!e) continue;
-    out.push({ date: s.date, sessionId: s.id, sets: e.sets, plannedSets: e.plannedSets, repMin: e.repMin, repMax: e.repMax, ...(broke ? { beforeBreak: true } : {}) });
+    out.push({ date: s.date, sessionId: s.id, sets: onMachine(e.sets, e), plannedSets: e.plannedSets, repMin: e.repMin, repMax: e.repMax, ...(broke ? { beforeBreak: true } : {}) });
     if (out.length >= n) break;
   }
   return out;
 }
 
-export function lastPerformance(sessions: Session[], exerciseId: string, excludeSessionId?: string): LastPerformance | null {
-  return recentPerformances(sessions, exerciseId, 1, excludeSessionId)[0] ?? null;
+export function lastPerformance(sessions: Session[], exercise: string | ExerciseRef, excludeSessionId?: string): LastPerformance | null {
+  return recentPerformances(sessions, exercise, 1, excludeSessionId)[0] ?? null;
+}
+
+/** Sätze einer früheren Einheit in Scheiben der aktuellen Maschine (nur bei anderem Grundgewicht). */
+function toCurrentMachine(exercise: ExerciseRef) {
+  const now = currentBaseKg(exercise);
+  const step = exercise.stepKg > 0 ? exercise.stepKg : 0;
+  return (sets: SetLog[], entry: Pick<Entry, 'baseKg'>): SetLog[] => {
+    const shift = entryBaseKg(entry, exercise) - now;
+    if (!shift) return sets;
+    const snap = (kg: number) => roundKg(Math.max(0, step ? Math.round(kg / step) * step : kg));
+    return sets.map((x) => (x.kg == null ? x : { ...x, kg: snap(x.kg + shift) }));
+  };
 }
 
 /**
@@ -220,8 +239,8 @@ export interface RecOptions {
 }
 
 /** Empfehlung direkt aus dem Verlauf. */
-export function recommendFor(item: PlanItem, exercise: Pick<Exercise, 'id' | 'stepKg' | 'bodyweight'>, sessions: Session[], opts: RecOptions = {}): Recommendation {
-  let rec = recommend(item, exercise, recentPerformances(sessions, exercise.id, STALL_SESSIONS, opts.exclude));
+export function recommendFor(item: PlanItem, exercise: ExerciseRef & Pick<Exercise, 'bodyweight'>, sessions: Session[], opts: RecOptions = {}): Recommendation {
+  let rec = recommend(item, exercise, recentPerformances(sessions, exercise, STALL_SESSIONS, opts.exclude));
   const gap = opts.today ? daysSinceTraining(sessions, opts.today, opts.exclude) : null;
   // eine Woche ohne Training ist schon Erholung: kein Stillstand-Tipp
   if (gap != null && gap > BREAK_DAYS) rec = { ...rec, stalled: 0 };
@@ -243,15 +262,16 @@ function deload(rec: Recommendation, item: PlanItem): Recommendation {
 }
 
 /**
- * Nach langer Pause: vom letzten Gewicht (bzw. dem tieferen empfohlenen) rund 10 % weg, auf ganze Schritte
- * gerundet; ist ein Schritt dafür zu gross, Gewicht halten. Ziel = repMin, kein Steigern.
+ * Nach langer Pause: vom letzten Gewicht (bzw. dem tieferen empfohlenen) rund 10 % des Gesamtgewichts weg,
+ * auf ganze Schritte gerundet; ist ein Schritt dafür zu gross, Gewicht halten. Ziel = repMin, kein Steigern.
  */
-function comeback(rec: Recommendation, item: PlanItem, exercise: Pick<Exercise, 'stepKg'>, gapDays: number): Recommendation {
+function comeback(rec: Recommendation, item: PlanItem, exercise: ExerciseRef, gapDays: number): Recommendation {
   if (!rec.last) return rec;
   const targets = Array.from({ length: Math.max(1, item.sets) }, () => item.repMin);
   const base = rec.lastKg == null ? null : rec.kg == null ? rec.lastKg : Math.min(rec.kg, rec.lastKg);
   if (!base) return { ...rec, trend: 'hold', targets, reason: 'comeback', stalled: 0, gapDays };
-  const drop = exercise.stepKg > 0 ? exercise.stepKg * Math.round((base * COMEBACK_DROP) / exercise.stepKg) : 0;
+  const total = base + currentBaseKg(exercise);
+  const drop = exercise.stepKg > 0 ? exercise.stepKg * Math.round((total * COMEBACK_DROP) / exercise.stepKg) : 0;
   const kg = roundKg(Math.max(0, base - drop));
   return { ...rec, trend: kg < (rec.lastKg ?? 0) ? 'down' : 'hold', kg, targets, reason: 'comeback', stalled: 0, gapDays };
 }
@@ -260,16 +280,17 @@ function comeback(rec: Recommendation, item: PlanItem, exercise: Pick<Exercise, 
 export const BIG_JUMP_PCT = 15;
 
 /**
- * Hinweis für den Plan-Editor: Sprung in % des aktuellen Gewichts (letzte Einheit, sonst Startgewicht)
- * und ein Bereich, der ihn auffängt (grob 2.5 % Last pro Wdh.). null = Sprung klein oder Bereich breit genug.
+ * Hinweis für den Plan-Editor: Sprung in % des aktuellen Gesamtgewichts (letzte Einheit, sonst Startgewicht,
+ * plus Grundgewicht) und ein Bereich, der ihn auffängt (grob 2.5 % Last pro Wdh.). null = Sprung klein oder Bereich breit genug.
  */
 export function jumpHint(
   item: Pick<PlanItem, 'repMin' | 'repMax' | 'startKg'>,
-  exercise: Pick<Exercise, 'id' | 'stepKg'>,
+  exercise: ExerciseRef,
   sessions: Session[],
 ): { pct: number; repMin: number; repMax: number } | null {
-  const last = lastPerformance(sessions, exercise.id);
-  const kg = (last && workingKg(last.sets)) || item.startKg;
+  const last = lastPerformance(sessions, exercise);
+  const plates = (last && workingKg(last.sets)) || item.startKg;
+  const kg = plates == null ? null : plates + currentBaseKg(exercise);
   if (!kg || kg <= 0 || exercise.stepKg <= 0) return null;
   const pct = Math.round((exercise.stepKg / kg) * 100);
   if (pct < BIG_JUMP_PCT) return null;

@@ -3,6 +3,7 @@ import { Nav } from '../components/ui';
 import { Img } from '../components/Img';
 import { go } from '../state/router';
 import { useApp } from '../state/store';
+import { currentBaseKg, withTotals } from '../lib/machine';
 import { bestSet, exercisesWithHistory, plannedCount, doneEntries, setCount, sortSessionsDesc, strengthSeries, weeklySetsByMuscle, type MuscleSets } from '../lib/sessions';
 import { evaluate, rangeOf } from '../lib/progression';
 import { exById, workoutLook } from '../lib/planUtil';
@@ -80,23 +81,26 @@ export function History() {
   const exIds = useMemo(() => exercisesWithHistory(sessions), [sessions]);
   const [sel, setSel] = useState<string | null>(null);
   const cur = sel && exIds.includes(sel) ? sel : exIds[0];
-  const series = useMemo(() => (cur ? strengthSeries(sessions, cur, 8) : []), [sessions, cur]);
+  // Statistik mit Gesamtgewicht (Scheiben + Grundgewicht der Maschine)
+  const totals = useMemo(() => withTotals(sessions, plan), [sessions, plan]);
+  const series = useMemo(() => (cur ? strengthSeries(totals, cur, 8) : []), [totals, cur]);
   const list = useMemo(() => sortSessionsDesc(sessions), [sessions]);
   const today = localDate();
   const muscles = useMemo(() => weeklySetsByMuscle(plan, sessions, today), [plan, sessions, today]);
 
   const ex = cur ? exById(plan, cur) : null;
+  const machineBase = currentBaseKg(ex ?? undefined);
   const byKg = series.some((p) => p.kg > 0);
   const vals = series.map((p) => p.value);
   const max = Math.max(...vals, 0);
   const min = Math.min(...vals) * 0.85;
   const best = useMemo(() => {
     if (!cur) return null;
-    if (byKg) return bestSet(sessions, cur);
+    if (byKg) return bestSet(totals, cur);
     let reps = 0;
     for (const s of sessions) for (const e of s.entries) if (e.exerciseId === cur) for (const x of e.sets) reps = Math.max(reps, x.reps);
     return { kg: 0, reps };
-  }, [sessions, cur, byKg]);
+  }, [sessions, totals, cur, byKg]);
   // Veränderung über die gezeigten Einheiten: Kraft in %, bei Körpergewicht in Wdh.
   const delta = vals.length > 1 ? (byKg ? Math.round((vals[vals.length - 1] / vals[0] - 1) * 100) : vals[vals.length - 1] - vals[0]) : null;
   const fmtVal = (v: number) => (byKg ? String(Math.round(v)) : String(v));
@@ -193,6 +197,7 @@ export function History() {
               </div>
               <span style={{ fontSize: 11, fontWeight: 500, color: C.text3, marginTop: -8 }}>
                 {byKg ? 'Balken: geschätztes Maximum (1RM) aus kg × Wdh.' : 'Balken: beste Wdh. pro Einheit'}
+                {byKg && machineBase > 0 ? ` Gesamtgewicht mit ${fmtKg(machineBase)} kg Grundgewicht der Maschine.` : ''}
               </span>
             </div>
           ) : (

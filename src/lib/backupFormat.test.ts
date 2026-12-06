@@ -24,10 +24,16 @@ describe('Backup-Format', () => {
 
   it('CSV mit Kopfzeile und einer Zeile pro Satz', () => {
     const csv = toCsv(plan, sessions).replace('﻿', '').trim().split('\r\n');
-    expect(csv[0]).toBe('Datum;Einheit;Übung;Satz;kg;Wdh.');
+    expect(csv[0]).toBe('Datum;Einheit;Übung;Satz;kg;Wdh.;Gesamt kg');
     expect(csv).toHaveLength(1 + 7);
-    expect(csv[1]).toBe('2026-12-02;Torso A;Iso-Lateral horizontales Drücken (Hammer Strength);1;60;8');
-    expect(csv[4]).toBe('2026-12-02;Torso A;Latzug (neutraler Griff);1;28.5;10');
+    expect(csv[4]).toBe('2026-12-02;Torso A;Latzug (neutraler Griff);1;28.5;10;28.5');
+  });
+
+  it('CSV: kg wie eingetragen (Scheiben), Gesamt kg mit Grundgewicht der Maschine', () => {
+    const csv = (p: typeof plan) => toCsv(p, sessions).replace('\uFEFF', '').trim().split('\r\n');
+    expect(csv(plan)[1]).toBe('2026-12-02;Torso A;Flachbankdrücken (Maschine);1;60;8;68');
+    const noBase = { ...plan, exercises: plan.exercises.map((e) => (e.id === 'iso-lateral-druecken' ? { ...e, baseKg: 0 } : e)) };
+    expect(csv(noBase)[1]).toBe('2026-12-02;Torso A;Flachbankdrücken (Maschine);1;60;8;60');
   });
 
   it('Base64 mit Umlauten', () => {

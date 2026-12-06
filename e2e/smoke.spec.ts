@@ -29,7 +29,7 @@ test('Einrichtung, Training mit Pause, Abschluss, Verlauf', async ({ page }) => 
 
   // vorzeitig beenden → Abschluss
   await page.getByRole('button', { name: 'Training beenden' }).click();
-  await page.getByRole('button', { name: 'Beenden', exact: true }).click();
+  await page.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(page).toHaveURL(/#\/abschluss/);
   await page.getByRole('button', { name: /Fertig/ }).click();
 

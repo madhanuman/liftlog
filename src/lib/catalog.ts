@@ -3,9 +3,9 @@ import type { Exercise, Plan, PlanItem, Workout } from '../types';
 /**
  * Stand des Übungskatalogs/Plans. Höher = neue Übungen, Umbenennungen oder Planänderungen werden einmalig angewendet.
  * v2: Alternativen für «Ersetzen», v3: Muskelbilder, v4: Beinpresse zuerst in Limbs A (durch v5 abgelöst),
- * v5: Ganzkörper 3× pro Woche statt Torso/Limbs.
+ * v5: Ganzkörper 3× pro Woche statt Torso/Limbs, v6: 2 Sätze pro Übung, Standardpause, Iso-Lateral → Flachbankdrücken.
  */
-export const CATALOG_VERSION = 5;
+export const CATALOG_VERSION = 6;
 
 const ex = (id: string, name: string, short: string, muscle: string, image: string, stepKg: number, bodyweight = false): Exercise => ({
   id,
@@ -59,9 +59,10 @@ const V2_IMAGES: Record<string, string> = {
   'rumaenisches-kreuzheben': '48_rumaenisches-kreuzheben.webp',
 };
 
-/** Umbenennungen v2 – nur wenn der Name noch dem alten Seed-Namen entspricht. */
-const RENAME_V2: { id: string; from: string; name: string; fromShort: string; short: string }[] = [
-  { id: 'brustgestuetztes-rudern', from: 'Brustgestütztes Rudern (T-Bar/Maschine)', name: 'T-Bar-Rudern (brustgestützt)', fromShort: 'Rudern', short: 'T-Bar-Rudern' },
+/** Umbenennungen – nur wenn der Name noch dem alten Seed-Namen entspricht. */
+const RENAMES: { version: number; id: string; from: string; name: string; fromShort: string; short: string }[] = [
+  { version: 2, id: 'brustgestuetztes-rudern', from: 'Brustgestütztes Rudern (T-Bar/Maschine)', name: 'T-Bar-Rudern (brustgestützt)', fromShort: 'Rudern', short: 'T-Bar-Rudern' },
+  { version: 6, id: 'iso-lateral-druecken', from: 'Iso-Lateral horizontales Drücken (Hammer Strength)', name: 'Flachbankdrücken (Maschine)', fromShort: 'Iso-Lateral', short: 'Bankdrücken' },
 ];
 
 /** Bis v4: Split Torso/Limbs. Alte Einheiten im Verlauf behalten ihr Bild. */
@@ -91,60 +92,64 @@ const fullBody = (id: string, name: string, from: string, items: PlanItem[]) => 
 });
 
 /**
- * v5: Ganzkörper 3× pro Woche, Fokus Oberkörper. Jede Einheit: zwei Grundübungen Brust/Rücken, dann eine
- * Beinübung (Erhaltung), danach Schultern und Arme. Sätze pro Woche: Brust 11, Rücken 13, seitliche Schulter 9,
- * Bizeps 8, Trizeps 7, hintere Schulter 5, Quadrizeps 5, Hamstrings 3. Je ca. 60 Min.
+ * Ganzkörper 3× pro Woche, Fokus Oberkörper (v5, seit v6 mit 2 Sätzen). Jede Einheit: zwei Grundübungen
+ * Brust/Rücken, dann eine Beinübung (Erhaltung), danach Schultern und Arme, kleine Muskeln als Supersätze.
+ * Pause überall die Standardpause aus den Einstellungen (3 Min). Sätze pro Woche: Rücken 10, Brust 8,
+ * seitliche Schulter 6, Bizeps 6, Trizeps 6, hintere Schulter 4, Quadrizeps 4, Hamstrings 2. Je ca. 60 Min.
  */
 const FULL_BODY = [
   fullBody('ganzkoerper-a', 'Ganzkörper A', 'torso-a', [
-    item('iso-lateral-druecken', 3, 6, 8, 60, 180),
-    item('latzug', 3, 8, 10, 28.5, 150),
-    item('beinpresse', 3, 8, 12, 100, 120),
-    item('kabelrudern-breit', 2, 10, 12, 20, 90),
-    item('kabel-seitheben', 3, 10, 15, 5, null, true),
-    item('reverse-pec-deck', 3, 12, 15, 25, 75),
+    item('iso-lateral-druecken', 2, 6, 8, 60, null),
+    item('latzug', 2, 8, 10, 28.5, null),
+    item('beinpresse', 2, 8, 12, 100, null),
+    item('kabelrudern-breit', 2, 10, 12, 20, null),
+    item('kabel-seitheben', 2, 10, 15, 5, null, true),
+    item('reverse-pec-deck', 2, 12, 15, 25, null),
     item('bayesian-curl', 2, 10, 12, 8, null, true),
-    item('trizeps-pushdown', 2, 10, 15, 20, 90),
+    item('trizeps-pushdown', 2, 10, 15, 20, null),
   ]),
   fullBody('ganzkoerper-b', 'Ganzkörper B', 'limbs-a', [
-    item('brustgestuetztes-rudern', 3, 8, 10, 90, 120),
-    item('schraege-brustpresse', 3, 8, 10, 55, 120),
-    item('sitzender-beinbeuger', 3, 10, 12, 35, 90),
-    item('einarmiger-latzug', 2, 10, 12, 15, 90),
-    item('pec-deck', 2, 12, 15, 35, 90),
-    item('seitheben', 3, 12, 20, 30, 75),
-    item('preacher-curl', 3, 8, 12, 35, null, true),
-    item('overhead-trizeps', 3, 10, 12, 17, 90),
+    item('brustgestuetztes-rudern', 2, 8, 10, 90, null),
+    item('schraege-brustpresse', 2, 8, 10, 55, null),
+    item('sitzender-beinbeuger', 2, 10, 12, 35, null),
+    item('einarmiger-latzug', 2, 10, 12, 15, null),
+    item('pec-deck', 2, 12, 15, 35, null, true),
+    item('seitheben', 2, 12, 20, 30, null),
+    item('preacher-curl', 2, 8, 12, 35, null, true),
+    item('overhead-trizeps', 2, 10, 12, 17, null),
   ]),
   fullBody('ganzkoerper-c', 'Ganzkörper C', 'torso-b', [
-    item('flachbank-kurzhantel', 3, 8, 12, 22, 150),
-    item('latzug', 3, 8, 10, 28.5, 150),
-    item('hackenschmidt', 2, 6, 10, 50, 180),
-    item('schulterdruecken-maschine', 2, 8, 12, 30, 120),
-    item('kabel-seitheben', 3, 10, 15, 5, null, true),
-    item('reverse-pec-deck', 2, 12, 15, 25, 75),
-    item('kabel-curl', 3, 10, 15, 15, null, true),
-    item('overhead-trizeps', 2, 10, 12, 17, 60),
-    item('kabel-crunch', 2, 10, 15, 30, 60, false, true),
+    item('flachbank-kurzhantel', 2, 8, 12, 22, null),
+    item('latzug', 2, 8, 10, 28.5, null),
+    item('hackenschmidt', 2, 6, 10, 50, null),
+    item('schulterdruecken-maschine', 2, 8, 12, 30, null),
+    item('kabel-seitheben', 2, 10, 15, 5, null, true),
+    item('reverse-pec-deck', 2, 12, 15, 25, null),
+    item('kabel-curl', 2, 10, 15, 15, null, true),
+    item('overhead-trizeps', 2, 10, 12, 17, null),
   ]),
 ];
+const FULL_BODY_IDS = FULL_BODY.map((f) => f.workout.id);
+
+/** Grundgewicht der Maschinen im Gym (v6): Flachbankdrücken-Maschine «Start 8 kg», Beinpresse = Linear Hack Press. */
+const MACHINE_BASE: Readonly<Record<string, number>> = { 'iso-lateral-druecken': 8, beinpresse: 27.5 };
 
 /**
  * Bringt einen Plan auf den aktuellen Katalogstand. Ergänzt fehlende Übungen (gelöschte bleiben gelöscht,
  * weil der Stand danach gespeichert ist). v5 ersetzt den Split Torso/Limbs durch Ganzkörper A/B/C;
- * ein Plan ganz ohne die alten Einheiten bleibt, wie er ist. Der Verlauf ändert sich nie.
+ * ein Plan ganz ohne die alten Einheiten bleibt, wie er ist. v6: 2 Sätze, Standardpause, Grundgewicht
+ * der Maschinen. Der Verlauf ändert sich nie.
  */
 export function migratePlan(plan: Plan): { plan: Plan; changed: boolean } {
   const from = plan.catalog ?? 1;
   if (from >= CATALOG_VERSION) return { plan, changed: false };
-  let exercises = plan.exercises;
+  let exercises = plan.exercises.map((e) => {
+    const r = RENAMES.find((x) => x.id === e.id && from < x.version);
+    if (!r || e.name !== r.from) return e;
+    return { ...e, name: r.name, short: !e.short || e.short === r.fromShort ? r.short : e.short };
+  });
   if (from < 2) {
     const ids = new Set(exercises.map((e) => e.id));
-    exercises = exercises.map((e) => {
-      const r = RENAME_V2.find((x) => x.id === e.id);
-      if (!r || e.name !== r.from) return e;
-      return { ...e, name: r.name, short: !e.short || e.short === r.fromShort ? r.short : e.short };
-    });
     for (const e of CATALOG_V2) if (!ids.has(e.id)) exercises.push({ ...e });
   }
   if (from < 3) {
@@ -153,8 +158,12 @@ export function migratePlan(plan: Plan): { plan: Plan; changed: boolean } {
       return target && e.image === V2_IMAGES[e.id] ? { ...e, image: target.image } : e;
     });
   }
+  if (from < 6) {
+    exercises = exercises.map((e) => (e.id in MACHINE_BASE && e.baseKg == null && !e.bodyweight ? { ...e, baseKg: MACHINE_BASE[e.id] } : e));
+  }
   let { workouts, cycle } = plan;
   if (from < 5 && workouts.some((w) => OLD_SPLIT.includes(w.id))) ({ workouts, cycle } = toFullBody(workouts, cycle, exercises));
+  if (from < 6) workouts = workouts.map(twoSets);
   return { plan: { ...plan, exercises, workouts, cycle, catalog: CATALOG_VERSION }, changed: true };
 }
 
@@ -176,6 +185,16 @@ function toFullBody(workouts: Workout[], cycle: string[], exercises: Exercise[])
   return {
     workouts: [...fresh, ...custom],
     cycle: [...fresh.map((w) => w.id), ...cycle.filter((id) => custom.some((w) => w.id === id))],
+  };
+}
+
+/** v6: Ganzkörper A/B/C mit 2 Sätzen pro Übung und der Standardpause; B mit Supersatz Pec Deck + Seitheben, C ohne Crunch. */
+function twoSets(w: Workout): Workout {
+  if (!FULL_BODY_IDS.includes(w.id)) return w;
+  const items = w.items.filter((it) => !(w.id === 'ganzkoerper-c' && it.exerciseId === 'kabel-crunch')).map((it) => ({ ...it, sets: Math.min(it.sets, 2), restSec: null }));
+  return {
+    ...w,
+    items: items.map((it, i) => (w.id === 'ganzkoerper-b' && it.exerciseId === 'pec-deck' && items[i + 1]?.exerciseId === 'seitheben' ? { ...it, supersetWithNext: true } : it)),
   };
 }
 
