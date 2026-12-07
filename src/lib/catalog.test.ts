@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { CATALOG_V2, CATALOG_VERSION, RELATED, migratePlan } from './catalog';
-import { estimateMinutes } from './planUtil';
+import { CATALOG_V2, CATALOG_V7, CATALOG_VERSION, RELATED, migratePlan } from './catalog';
+import { estimateMinutes, exById } from './planUtil';
+import { jumpHint } from './progression';
 import rawSeed from '../../docs/seed/plan.json';
 import { seedPlanData } from '../data/seed';
 import { DEFAULT_SETTINGS, type Plan, type Workout } from '../types';
@@ -10,8 +11,9 @@ const oldPlan = (): Plan => {
   return {
     ...p,
     catalog: undefined,
+    workouts: p.workouts.filter((w) => w.id !== 'ganzkoerper-hanteln'),
     exercises: p.exercises
-      .filter((e) => !CATALOG_V2.some((n) => n.id === e.id))
+      .filter((e) => ![...CATALOG_V2, ...CATALOG_V7].some((n) => n.id === e.id))
       .map((e) => (e.id === 'brustgestuetztes-rudern' ? { ...e, name: 'Brustgestütztes Rudern (T-Bar/Maschine)', short: 'Rudern' } : e)),
   };
 };
@@ -29,8 +31,8 @@ describe('Katalog', () => {
     const before = oldPlan();
     const { plan, changed } = migratePlan(before);
     expect(changed).toBe(true);
-    expect(plan.exercises.length).toBe(before.exercises.length + CATALOG_V2.length);
-    expect(plan.workouts).toEqual(before.workouts);
+    expect(plan.exercises.length).toBe(before.exercises.length + CATALOG_V2.length + CATALOG_V7.length);
+    expect(plan.workouts.filter((w) => w.id !== 'ganzkoerper-hanteln')).toEqual(before.workouts);
     const tbar = plan.exercises.find((e) => e.id === 'brustgestuetztes-rudern')!;
     expect(tbar.name).toBe('T-Bar-Rudern (brustgestützt)');
     expect(tbar.short).toBe('T-Bar-Rudern');
@@ -84,17 +86,18 @@ describe('Ganzkörper-Plan (Katalog v5)', () => {
   it('ersetzt Torso/Limbs durch Ganzkörper A, B, C im Zyklus', () => {
     const { plan, changed } = migratePlan(v4());
     expect(changed).toBe(true);
-    expect(plan.workouts.map((w) => w.id)).toEqual(ids);
-    expect(plan.workouts.map((w) => w.name)).toEqual(['Ganzkörper A', 'Ganzkörper B', 'Ganzkörper C']);
+    expect(plan.workouts.map((w) => w.id)).toEqual([...ids, 'ganzkoerper-hanteln']);
+    expect(plan.workouts.map((w) => w.name)).toEqual(['Ganzkörper A', 'Ganzkörper B', 'Ganzkörper C', 'Ganzkörper Hanteln']);
     expect(plan.cycle).toEqual(ids);
     expect(plan.workouts.some((w) => w.optionalInCycle)).toBe(false);
-    expect(plan.workouts.map((w) => w.image)).toEqual(['01_torso-a.webp', '02_limbs-a.webp', '03_torso-b.webp']);
+    expect(plan.workouts.map((w) => w.image)).toEqual(['01_torso-a.webp', '02_limbs-a.webp', '03_torso-b.webp', '04_limbs-b.webp']);
     expect(migratePlan(plan).changed).toBe(false);
   });
 
   it('nur Übungen aus den bisherigen Einheiten', () => {
     const before = new Set(rawSeed.workouts.flatMap((w) => w.items.map((it) => it.exerciseId)));
-    for (const w of migratePlan(v4()).plan.workouts) for (const it of w.items) expect(before.has(it.exerciseId)).toBe(true);
+    const { plan } = migratePlan(v4());
+    for (const w of plan.workouts.filter((x) => plan.cycle.includes(x.id))) for (const it of w.items) expect(before.has(it.exerciseId)).toBe(true);
   });
 
   it('Fokus Oberkörper mit 2 Sätzen: Beine je eine Übung nach den zwei Hauptübungen, Standardpause 3 Min, höchstens 60 Min', () => {
@@ -104,7 +107,8 @@ describe('Ganzkörper-Plan (Katalog v5)', () => {
     const perWeek: Record<string, number> = {};
     expect(DEFAULT_SETTINGS.defaultRestSec).toBe(180);
     for (const w of plan.workouts) {
-      for (const it of w.items) perWeek[muscle(it.exerciseId)] = (perWeek[muscle(it.exerciseId)] ?? 0) + it.sets;
+      // Sätze pro Woche: der Zyklus A → B → C (die Hantel-Einheit kommt nur dazu)
+      if (plan.cycle.includes(w.id)) for (const it of w.items) perWeek[muscle(it.exerciseId)] = (perWeek[muscle(it.exerciseId)] ?? 0) + it.sets;
       expect(w.items.every((it) => it.sets === 2 && it.restSec === null && !it.optional)).toBe(true);
       expect(w.items.flatMap((it, i) => (legs.includes(muscle(it.exerciseId)) ? [i] : []))).toEqual([2]);
       expect(estimateMinutes(w, DEFAULT_SETTINGS.defaultRestSec)).toBeLessThanOrEqual(60);
@@ -123,7 +127,7 @@ describe('Ganzkörper-Plan (Katalog v5)', () => {
     p.workouts.push(mine);
     p.cycle = [...p.cycle, 'meine'];
     const { plan } = migratePlan(p);
-    expect(plan.workouts.map((w) => w.id)).toEqual([...ids, 'meine']);
+    expect(plan.workouts.map((w) => w.id)).toEqual([...ids, 'ganzkoerper-hanteln', 'meine']);
     expect(plan.cycle).toEqual([...ids, 'meine']);
     expect(plan.workouts[0]).toMatchObject({ image: 'custom/torso.webp', focus: { x: 40, y: 20 } });
     const latzug = plan.workouts.flatMap((w) => w.items).filter((it) => it.exerciseId === 'latzug');
@@ -201,5 +205,87 @@ describe('Katalog v6: 2 Sätze, Standardpause, Bankdrücken', () => {
     own.exercises = own.exercises.map((e) => (e.id === 'beinpresse' ? { ...e, baseKg: 0 } : e));
     expect(base(migratePlan(own).plan, 'beinpresse')).toBe(0);
     expect(base(cur, 'beinpresse')).toBe(27.5); // neuer Plan (Seed) hat es schon
+  });
+});
+
+describe('Katalog v7: Ganzkörper Hanteln (freie Gewichte, Smith Machine, Klimmzugstange)', () => {
+  const ids = ['ganzkoerper-a', 'ganzkoerper-b', 'ganzkoerper-c'];
+  const mine: Workout = { id: 'meine', name: 'Meine', kind: 'custom', image: null, optionalInCycle: false, items: [] };
+  /** so lag der Plan nach v6 vor */
+  const v6 = (): Plan => {
+    const cur = seedPlanData();
+    return {
+      ...cur,
+      catalog: 6,
+      workouts: cur.workouts.filter((w) => w.id !== 'ganzkoerper-hanteln'),
+      exercises: cur.exercises
+        .filter((e) => !CATALOG_V7.some((n) => n.id === e.id))
+        .map((e) =>
+          e.id === 'smith-schraegbank' ? { ...e, name: 'Schrägbankdrücken an der Multipresse' }
+          : e.id === 'seitheben' ? { ...e, name: 'Seitheben (Maschine oder Kurzhantel)', short: undefined }
+          : e.id === 'schraegbank-curl' ? { ...e, stepKg: 2 }
+          : e,
+        ),
+    };
+  };
+
+  it('kommt nach Ganzkörper C dazu, nicht im Zyklus (über «Frei»)', () => {
+    const { plan, changed } = migratePlan(v6());
+    expect(changed).toBe(true);
+    expect(plan.workouts.map((w) => w.id)).toEqual([...ids, 'ganzkoerper-hanteln']);
+    expect(plan.cycle).toEqual(ids);
+    const w = plan.workouts[3];
+    expect(w).toMatchObject({ name: 'Ganzkörper Hanteln', image: '04_limbs-b.webp', optionalInCycle: false });
+    expect(w.items.map((it) => it.exerciseId)).toEqual([
+      'smith-schraegbank', 'klimmzuege', 'goblet-kniebeuge', 'schraegbank-rudern', 'kh-seitheben', 'kh-reverse-fly', 'schraegbank-curl', 'kh-overhead-trizeps',
+    ]);
+    expect(w.items.every((it) => it.sets === 2 && it.restSec === null && !it.optional)).toBe(true);
+    expect(w.items.filter((it) => it.supersetWithNext).map((it) => it.exerciseId)).toEqual(['kh-seitheben', 'schraegbank-curl']);
+    expect(w.items.every((it) => plan.exercises.some((e) => e.id === it.exerciseId))).toBe(true);
+    expect(JSON.stringify(plan)).not.toMatch(/belimo/i);
+    expect(migratePlan(plan).changed).toBe(false);
+  });
+
+  it('ohne Maschinen und Kabel, Aufbau wie A, höchstens 60 Min, kein Hinweis auf zu grosse Sprünge', () => {
+    const plan = seedPlanData();
+    const w = plan.workouts.find((x) => x.id === 'ganzkoerper-hanteln')!;
+    const exs = w.items.map((it) => exById(plan, it.exerciseId));
+    expect(exs.map((e) => e.name).join(' | ')).not.toMatch(/\(Maschine\)|Kabel|Seil|Pec Deck|Presse\b/);
+    expect(exs.map((e) => e.muscle)).toEqual(['Brust', 'Rücken', 'Quadrizeps', 'Rücken', 'Seitliche Schulter', 'Hintere Schulter', 'Bizeps', 'Trizeps']);
+    expect(exs.find((e) => e.id === 'klimmzuege')?.bodyweight).toBe(true);
+    expect(estimateMinutes(w, DEFAULT_SETTINGS.defaultRestSec)).toBeLessThanOrEqual(60);
+    for (const it of w.items) expect(jumpHint(it, exById(plan, it.exerciseId), [])).toBeNull();
+    for (const e of CATALOG_V7) expect(`${e.name} ${e.short}`).not.toMatch(/ß/);
+  });
+
+  it('Namen eindeutig: Smith-Schrägbank, Seitheben an der Maschine und mit Kurzhanteln; leichte Kurzhantel-Curls in 1-kg-Schritten', () => {
+    const { plan } = migratePlan(v6());
+    const ex = (id: string) => plan.exercises.find((e) => e.id === id)!;
+    expect(ex('smith-schraegbank').name).toBe('Schrägbankdrücken (Smith Machine)');
+    expect(ex('seitheben')).toMatchObject({ name: 'Seitheben (Maschine)', short: 'Seitheben' });
+    expect(ex('kh-seitheben').name).toBe('Seitheben (Kurzhantel)');
+    expect(ex('schraegbank-curl').stepKg).toBe(1);
+    const own = v6();
+    own.exercises = own.exercises.map((e) => (e.id === 'seitheben' ? { ...e, name: 'Mein Seitheben' } : e.id === 'schraegbank-curl' ? { ...e, stepKg: 2.5 } : e));
+    const kept = migratePlan(own).plan;
+    expect(kept.exercises.find((e) => e.id === 'seitheben')?.name).toBe('Mein Seitheben');
+    expect(kept.exercises.find((e) => e.id === 'schraegbank-curl')?.stepKg).toBe(2.5);
+  });
+
+  it('eigener Plan ohne Ganzkörper A/B/C bekommt nur die Übungen; die Einheit gibt es nie doppelt', () => {
+    const r = migratePlan({ ...v6(), workouts: [mine], cycle: ['meine'] }).plan;
+    expect(r.workouts).toEqual([mine]);
+    expect(CATALOG_V7.every((n) => r.exercises.some((e) => e.id === n.id))).toBe(true);
+    const again = migratePlan({ ...migratePlan(v6()).plan, catalog: 6 }).plan;
+    expect(again.workouts.filter((w) => w.id === 'ganzkoerper-hanteln')).toHaveLength(1);
+  });
+
+  it('eigene Einheiten bleiben hinten; gelöschte Übungen, die die Einheit braucht, kommen zurück', () => {
+    const p = v6();
+    p.workouts = [...p.workouts, mine];
+    p.exercises = p.exercises.filter((e) => e.id !== 'klimmzuege');
+    const r = migratePlan(p).plan;
+    expect(r.workouts.map((w) => w.id)).toEqual([...ids, 'ganzkoerper-hanteln', 'meine']);
+    expect(r.exercises.find((e) => e.id === 'klimmzuege')).toMatchObject({ bodyweight: true, muscle: 'Rücken' });
   });
 });

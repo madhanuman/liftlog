@@ -192,7 +192,7 @@ function ItemCard({ it, i, w, plan, sessions, onChange, onMove, onRemove }: { it
         </span>
         <Img file={ex.image} focus={ex.focus} style={{ width: 44, height: 44, borderRadius: 999, flexShrink: 0 }} />
         <button className="a" onClick={() => go(`plan/uebung/${ex.id}`)} style={{ display: 'flex', flexDirection: 'column', gap: 1, flexGrow: 1, minWidth: 0, textAlign: 'left' }}>
-          <span style={{ fontSize: 15, fontWeight: 700 }}>{baseName(ex)}</span>
+          <span style={{ fontSize: 15, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{baseName(ex)}</span>
           <span style={{ fontSize: 12, fontWeight: 500, color: C.text3 }}>
             {it.sets} × {repRange(it)}
             {ex.muscle ? ` · ${ex.muscle}` : ''}

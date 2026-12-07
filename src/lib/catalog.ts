@@ -3,9 +3,10 @@ import type { Exercise, Plan, PlanItem, Workout } from '../types';
 /**
  * Stand des Übungskatalogs/Plans. Höher = neue Übungen, Umbenennungen oder Planänderungen werden einmalig angewendet.
  * v2: Alternativen für «Ersetzen», v3: Muskelbilder, v4: Beinpresse zuerst in Limbs A (durch v5 abgelöst),
- * v5: Ganzkörper 3× pro Woche statt Torso/Limbs, v6: 2 Sätze pro Übung, Standardpause, Iso-Lateral → Flachbankdrücken.
+ * v5: Ganzkörper 3× pro Woche statt Torso/Limbs, v6: 2 Sätze pro Übung, Standardpause, Iso-Lateral → Flachbankdrücken,
+ * v7: Einheit «Ganzkörper Hanteln» (freie Gewichte, Smith Machine, Klimmzugstange).
  */
-export const CATALOG_VERSION = 6;
+export const CATALOG_VERSION = 7;
 
 const ex = (id: string, name: string, short: string, muscle: string, image: string, stepKg: number, bodyweight = false): Exercise => ({
   id,
@@ -19,7 +20,7 @@ const ex = (id: string, name: string, short: string, muscle: string, image: stri
 
 /** Katalog-Erweiterung v2: Alternativen für «Ersetzen» (Bilder pro Muskel, v3). */
 export const CATALOG_V2: Exercise[] = [
-  ex('smith-schraegbank', 'Schrägbankdrücken an der Multipresse', 'Smith Schräg', 'Brust', 'm_brust.webp', 2.5),
+  ex('smith-schraegbank', 'Schrägbankdrücken (Smith Machine)', 'Smith Schräg', 'Brust', 'm_brust.webp', 2.5),
   ex('klimmzuege', 'Klimmzüge (Körpergewicht + Zusatzgewicht)', 'Klimmzüge', 'Rücken', 'm_ruecken.webp', 2.5, true),
   ex('latzug-breit', 'Latzug (breiter Griff)', 'Latzug breit', 'Rücken', 'm_ruecken.webp', 1.5),
   ex('kh-rudern-einarmig', 'Einarmiges Kurzhantel-Rudern', 'KH-Rudern', 'Rücken', 'm_ruecken.webp', 2),
@@ -27,7 +28,7 @@ export const CATALOG_V2: Exercise[] = [
   ex('kh-schulterdruecken', 'Kurzhantel-Schulterdrücken (sitzend)', 'KH-Schulterdrücken', 'Vordere Schulter', 'm_schulter-vorne.webp', 2),
   ex('kabel-reverse-fly', 'Reverse Fly (Kabel)', 'Kabel-Reverse-Fly', 'Hintere Schulter', 'm_schulter-hinten.webp', 1.25),
   ex('face-pulls', 'Face Pulls (Seil)', 'Face Pulls', 'Hintere Schulter', 'm_schulter-hinten.webp', 1.25),
-  ex('schraegbank-curl', 'Schrägbank-Curl (Kurzhantel)', 'Schrägbank-Curl', 'Bizeps', 'm_bizeps.webp', 2),
+  ex('schraegbank-curl', 'Schrägbank-Curl (Kurzhantel)', 'Schrägbank-Curl', 'Bizeps', 'm_bizeps.webp', 1),
   ex('hammer-curl', 'Hammer Curl (Kurzhantel)', 'Hammer Curl', 'Bizeps', 'm_bizeps.webp', 2),
   ex('pushdown-stange', 'Trizeps-Pushdown (Stange)', 'Pushdown Stange', 'Trizeps', 'm_trizeps.webp', 1.25),
   ex('skull-crusher', 'Skull Crusher (SZ-Stange)', 'Skull Crusher', 'Trizeps', 'm_trizeps.webp', 2.5),
@@ -37,6 +38,20 @@ export const CATALOG_V2: Exercise[] = [
   ex('liegender-beinbeuger', 'Liegender Beinbeuger', 'Beinbeuger liegend', 'Hamstrings', 'm_hamstrings.webp', 2.5),
   ex('rumaenisches-kreuzheben', 'Rumänisches Kreuzheben (Kurzhantel)', 'Rum. Kreuzheben', 'Hamstrings', 'm_hamstrings.webp', 2),
 ];
+
+/**
+ * Katalog-Erweiterung v7: Übungen für «Ganzkörper Hanteln». Kurzhanteln wiegen überall gleich, darum ohne Kabel
+ * (andere Übersetzung als im Hauptgym). Leichte Kurzhanteln in 1-kg-Schritten, Bilder der ähnlichen Übung.
+ */
+export const CATALOG_V7: Exercise[] = [
+  ex('goblet-kniebeuge', 'Goblet-Kniebeuge (Kettlebell)', 'Goblet-Kniebeuge', 'Quadrizeps', 'm_quadrizeps.webp', 2),
+  ex('schraegbank-rudern', 'Schrägbank-Rudern (Kurzhantel, brustgestützt)', 'Schrägbank-Rudern', 'Rücken', '08_brustgestuetztes-rudern.webp', 2),
+  ex('kh-seitheben', 'Seitheben (Kurzhantel)', 'KH-Seitheben', 'Seitliche Schulter', '25_seitheben.webp', 1),
+  ex('kh-reverse-fly', 'Reverse Fly (Kurzhantel)', 'KH-Reverse-Fly', 'Hintere Schulter', '10_reverse-pec-deck.webp', 1),
+  ex('kh-overhead-trizeps', 'Overhead Trizeps-Extension (Kurzhantel)', 'KH-Overhead', 'Trizeps', '12_overhead-trizeps.webp', 2),
+];
+/** v7: frühere Katalogwerte, die nur geändert werden, wenn sie noch so sind */
+const STEP_V7: Readonly<Record<string, { from: number; to: number }>> = { 'schraegbank-curl': { from: 2, to: 1 } };
 
 /** v2 hatte Platzhalter-Dateinamen pro Übung; v3 nutzt die Muskelbilder. */
 const V2_IMAGES: Record<string, string> = {
@@ -63,6 +78,8 @@ const V2_IMAGES: Record<string, string> = {
 const RENAMES: { version: number; id: string; from: string; name: string; fromShort: string; short: string }[] = [
   { version: 2, id: 'brustgestuetztes-rudern', from: 'Brustgestütztes Rudern (T-Bar/Maschine)', name: 'T-Bar-Rudern (brustgestützt)', fromShort: 'Rudern', short: 'T-Bar-Rudern' },
   { version: 6, id: 'iso-lateral-druecken', from: 'Iso-Lateral horizontales Drücken (Hammer Strength)', name: 'Flachbankdrücken (Maschine)', fromShort: 'Iso-Lateral', short: 'Bankdrücken' },
+  { version: 7, id: 'smith-schraegbank', from: 'Schrägbankdrücken an der Multipresse', name: 'Schrägbankdrücken (Smith Machine)', fromShort: 'Smith Schräg', short: 'Smith Schräg' },
+  { version: 7, id: 'seitheben', from: 'Seitheben (Maschine oder Kurzhantel)', name: 'Seitheben (Maschine)', fromShort: 'Seitheben', short: 'Seitheben' },
 ];
 
 /** Bis v4: Split Torso/Limbs. Alte Einheiten im Verlauf behalten ihr Bild. */
@@ -131,6 +148,28 @@ const FULL_BODY = [
 ];
 const FULL_BODY_IDS = FULL_BODY.map((f) => f.workout.id);
 
+/**
+ * v7: Ganzkörper mit freien Gewichten (Smith Machine, Klimmzugstange, Kurzhanteln, Kettlebell), Aufbau wie A.
+ * Nicht im Zyklus: über «Frei» wählen, danach geht der Zyklus mit der Einheit weiter, die dran ist.
+ */
+const HANTELN: Workout = {
+  id: 'ganzkoerper-hanteln',
+  name: 'Ganzkörper Hanteln',
+  kind: 'ganzkoerper',
+  image: LEGACY_WORKOUT_IMAGES['limbs-b'],
+  optionalInCycle: false,
+  items: [
+    item('smith-schraegbank', 2, 6, 10, 30, null),
+    item('klimmzuege', 2, 6, 10, null, null),
+    item('goblet-kniebeuge', 2, 10, 15, 16, null),
+    item('schraegbank-rudern', 2, 8, 12, 16, null),
+    item('kh-seitheben', 2, 12, 20, 6, null, true),
+    item('kh-reverse-fly', 2, 12, 20, 5, null),
+    item('schraegbank-curl', 2, 10, 15, 8, null, true),
+    item('kh-overhead-trizeps', 2, 10, 15, 14, null),
+  ],
+};
+
 /** Grundgewicht der Maschinen im Gym (v6): Flachbankdrücken-Maschine «Start 8 kg», Beinpresse = Linear Hack Press. */
 const MACHINE_BASE: Readonly<Record<string, number>> = { 'iso-lateral-druecken': 8, beinpresse: 27.5 };
 
@@ -138,7 +177,7 @@ const MACHINE_BASE: Readonly<Record<string, number>> = { 'iso-lateral-druecken':
  * Bringt einen Plan auf den aktuellen Katalogstand. Ergänzt fehlende Übungen (gelöschte bleiben gelöscht,
  * weil der Stand danach gespeichert ist). v5 ersetzt den Split Torso/Limbs durch Ganzkörper A/B/C;
  * ein Plan ganz ohne die alten Einheiten bleibt, wie er ist. v6: 2 Sätze, Standardpause, Grundgewicht
- * der Maschinen. Der Verlauf ändert sich nie.
+ * der Maschinen. v7: «Ganzkörper Hanteln» nach C (nur wenn A/B/C da sind). Der Verlauf ändert sich nie.
  */
 export function migratePlan(plan: Plan): { plan: Plan; changed: boolean } {
   const from = plan.catalog ?? 1;
@@ -161,9 +200,23 @@ export function migratePlan(plan: Plan): { plan: Plan; changed: boolean } {
   if (from < 6) {
     exercises = exercises.map((e) => (e.id in MACHINE_BASE && e.baseKg == null && !e.bodyweight ? { ...e, baseKg: MACHINE_BASE[e.id] } : e));
   }
+  if (from < 7) {
+    exercises = exercises.map((e) => (STEP_V7[e.id]?.from === e.stepKg ? { ...e, stepKg: STEP_V7[e.id].to } : e));
+    const ids = new Set(exercises.map((e) => e.id));
+    for (const e of CATALOG_V7) if (!ids.has(e.id)) exercises.push({ ...e });
+  }
   let { workouts, cycle } = plan;
   if (from < 5 && workouts.some((w) => OLD_SPLIT.includes(w.id))) ({ workouts, cycle } = toFullBody(workouts, cycle, exercises));
   if (from < 6) workouts = workouts.map(twoSets);
+  if (from < 7 && workouts.some((w) => FULL_BODY_IDS.includes(w.id)) && !workouts.some((w) => w.id === HANTELN.id)) {
+    // die Einheit braucht diese Übungen, auch wenn eine davon aus dem Katalog gelöscht wurde
+    for (const it of HANTELN.items) {
+      const e = [...CATALOG_V2, ...CATALOG_V7].find((x) => x.id === it.exerciseId);
+      if (e && !exercises.some((x) => x.id === e.id)) exercises.push({ ...e });
+    }
+    const after = workouts.reduce((last, w, i) => (FULL_BODY_IDS.includes(w.id) ? i : last), -1);
+    workouts = [...workouts.slice(0, after + 1), structuredClone(HANTELN), ...workouts.slice(after + 1)];
+  }
   return { plan: { ...plan, exercises, workouts, cycle, catalog: CATALOG_VERSION }, changed: true };
 }
 
