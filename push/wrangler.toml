@@ -1,0 +1,21 @@
+# LiftLog Push-Server. Deploy über .github/workflows/push-worker.yml (Secret CLOUDFLARE_API_TOKEN).
+name = "liftlog-push"
+main = "src/index.ts"
+compatibility_date = "2025-11-01"
+workers_dev = true
+preview_urls = false
+
+[vars]
+ALLOWED_ORIGINS = "https://madhanuman.github.io, http://localhost:5173, http://localhost:5179, http://localhost:4173"
+SUBJECT = "https://madhanuman.github.io/liftlog/"
+
+[[durable_objects.bindings]]
+name = "PUSH"
+class_name = "PushBox"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["PushBox"]
+
+[observability]
+enabled = true

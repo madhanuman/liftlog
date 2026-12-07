@@ -90,6 +90,8 @@ export interface Settings {
   keepAwake: boolean;
   /** Pausen-Ton auch bei Lautlos-Schalter (iOS Audio Session «playback», kann Musik unterbrechen) */
   soundInSilent: boolean;
+  /** Mitteilung bei Pausenende über den Push-Server, auch wenn LiftLog im Hintergrund ist */
+  restPush: boolean;
   defaultRestSec: number;
   defaultStepKg: number;
   repo: string;
@@ -107,6 +109,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sound: true,
   keepAwake: true,
   soundInSilent: false,
+  restPush: false,
   defaultRestSec: 180,
   defaultStepKg: 2.5,
   repo: 'madhanuman/liftlog-data',

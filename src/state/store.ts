@@ -208,7 +208,7 @@ export async function saveWorkout(w: Workout): Promise<void> {
 }
 
 /** Gerätebezogene Schalter: werden gespeichert und beim nächsten Backup mitgenommen, lösen aber keinen eigenen Commit aus. */
-const QUIET_SETTINGS: (keyof Settings)[] = ['sound', 'autoRest', 'keepAwake', 'soundInSilent', 'deloadUntil', 'deloadSnoozeUntil'];
+const QUIET_SETTINGS: (keyof Settings)[] = ['sound', 'autoRest', 'keepAwake', 'soundInSilent', 'restPush', 'deloadUntil', 'deloadSnoozeUntil'];
 
 export async function updateSettings(patch: Partial<Settings>): Promise<void> {
   const settings = { ...state.settings, ...patch };

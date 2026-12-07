@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Nav, Sheet, SheetHead, Switch, Toast, useConfirm } from '../components/ui';
 import { Icon, type IconName } from '../components/Icon';
 import { TokenForm } from '../components/TokenForm';
@@ -12,6 +12,7 @@ import { shareOrDownload } from '../lib/download';
 import { fmtRelTime, fmtRest, localDate } from '../lib/format';
 import { keepAwake } from '../lib/wakelock';
 import { audioSessionSupported } from '../lib/sound';
+import { currentSubscription, notificationsDenied, prefetchKey, pushConfigured, pushStatus, pushSupported, subscribePush, TEST_DELAY_MS, testPush, unsubscribePush } from '../lib/push';
 import type { Settings as S } from '../types';
 import { C } from '../theme';
 
@@ -19,6 +20,91 @@ function expiryLabel(exp: string | null): string {
   if (!exp) return '';
   const m = exp.match(/^(\d{4})-(\d{2})/);
   return m ? ` · gültig bis ${m[2]}/${m[1].slice(2)}` : '';
+}
+
+const rowSep = { borderTop: '1px solid rgba(14,26,20,.07)' } as const;
+
+/** «Mitteilung bei Pausenende» und Test, nur wenn der Push-Server eingerichtet ist */
+function RestPushRows({ onToast }: { onToast: (t: string) => void }) {
+  const { settings } = useApp();
+  const [hasSub, setHasSub] = useState<boolean | null>(null);
+  const [busy, setBusy] = useState(false);
+  const supported = pushSupported();
+
+  useEffect(() => {
+    if (!pushConfigured() || !supported) return;
+    void prefetchKey();
+    void currentSubscription().then((sub) => setHasSub(!!sub));
+  }, [supported]);
+
+  if (!pushConfigured()) return null;
+  const denied = supported && notificationsDenied();
+  const on = settings.restPush && hasSub === true;
+  const hint = !supported
+    ? 'nur in der App vom Home-Bildschirm (ab iOS 16.4)'
+    : denied
+      ? 'nicht erlaubt: iPhone-Einstellungen → Mitteilungen → LiftLog'
+      : 'auch in anderen Apps · nach 1 Min nochmals';
+
+  const toggle = async (v: boolean) => {
+    if (busy) return;
+    setBusy(true);
+    if (!v) {
+      await updateSettings({ restPush: false });
+      await unsubscribePush();
+      setHasSub(false);
+      setBusy(false);
+      return;
+    }
+    // subscribePush fragt sofort nach der Erlaubnis, noch im Klick
+    const r = await subscribePush();
+    setBusy(false);
+    if (r === 'ok') {
+      setHasSub(true);
+      await updateSettings({ restPush: true });
+      onToast('Mitteilungen an');
+    } else if (r === 'denied') onToast('Mitteilungen nicht erlaubt');
+    else if (r === 'unsupported') onToast('Nur in der App vom Home-Bildschirm');
+    else if (r === 'offline') onToast('Push-Server nicht erreichbar');
+    else onToast('Anmelden fehlgeschlagen, später nochmals versuchen');
+  };
+
+  const test = async () => {
+    if (!(await testPush())) {
+      onToast('Push-Server nicht erreichbar');
+      return;
+    }
+    onToast(`Kommt in ${TEST_DELAY_MS / 1000} s · App kurz verlassen`);
+    setTimeout(() => {
+      void pushStatus().then((st) => {
+        if (st && st.status >= 200 && st.status < 300) onToast('Test-Mitteilung verschickt');
+        else onToast(st ? `Push-Fehler ${st.status}` : 'Keine Antwort vom Push-Server');
+      });
+    }, TEST_DELAY_MS + 4000);
+  };
+
+  return (
+    <>
+      <div className="set" style={rowSep}>
+        <span style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+          <span style={{ fontSize: 15, fontWeight: 600 }}>Mitteilung bei Pausenende</span>
+          <span style={{ fontSize: 12, fontWeight: 500, color: denied ? C.down : C.text3 }}>{hint}</span>
+        </span>
+        {supported && !denied && <Switch on={on} label="Mitteilung bei Pausenende" onChange={(v) => void toggle(v)} />}
+      </div>
+      {on && (
+        <div className="set" style={rowSep}>
+          <span style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+            <span style={{ fontSize: 15, fontWeight: 600 }}>Test-Mitteilung</span>
+            <span style={{ fontSize: 12, fontWeight: 500, color: C.text3 }}>kommt nach {TEST_DELAY_MS / 1000} s, App kurz verlassen</span>
+          </span>
+          <button className="btn2" onClick={() => void test()} style={{ background: C.ink, color: C.white, padding: '0 14px' }}>
+            Testen
+          </button>
+        </div>
+      )}
+    </>
+  );
 }
 
 export function Settings() {
@@ -149,6 +235,7 @@ export function Settings() {
                 />
               </div>
             ))}
+            <RestPushRows onToast={setToast} />
             <div className="set" style={{ borderTop: '1px solid rgba(14,26,20,.07)' }}>
               <span style={{ fontSize: 15, fontWeight: 600 }}>Standardpause</span>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -183,7 +270,9 @@ export function Settings() {
             </div>
           </div>
           <p style={{ margin: '8px 4px 0', fontSize: 12, fontWeight: 500, color: C.text3, lineHeight: 1.4 }}>
-            Wechselst du in der Pause in eine andere App, hält iOS LiftLog an und der Ton kommt nicht. Der Pausentimer zeigt darum «weiter um …», ein Blick auf die Uhr reicht.
+            {pushConfigured() && pushSupported()
+              ? 'Wechselst du in der Pause in eine andere App, hält iOS LiftLog an und der Ton kommt nicht. Mit «Mitteilung bei Pausenende» meldet sich LiftLog trotzdem.'
+              : 'Wechselst du in der Pause in eine andere App, hält iOS LiftLog an und der Ton kommt nicht. Der Pausentimer zeigt darum «weiter um …», ein Blick auf die Uhr reicht.'}
           </p>
         </div>
 

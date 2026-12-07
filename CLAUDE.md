@@ -22,6 +22,7 @@ Lies zuerst `SPEC.md`. Dort stehen Funktionen, Datenmodell, Progressionslogik, B
 1. Repo `liftlog` → Settings → Pages → Source: **GitHub Actions** (einmalig).
 2. Fine-grained Token erstellen: github.com → Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token. Repository access: «Only select repositories» → `liftlog-data`. Permissions → Repository permissions → **Contents: Read and write**. Ablauf: 1 Jahr. Token kopieren und in der App bei der Einrichtung einfügen.
 3. iPhone: App-URL in Chrome öffnen → Teilen → «Zum Home-Bildschirm».
+4. Optional für die Mitteilung bei Pausenende: Cloudflare-Konto + API-Token (Vorlage «Edit Cloudflare Workers») als Repo-Secret `CLOUDFLARE_API_TOKEN` (SPEC Abschnitt 11).
 
 ## Befehle
 - `npm run dev`: Dev-Server (`--host` fürs Testen auf dem iPhone im gleichen WLAN)

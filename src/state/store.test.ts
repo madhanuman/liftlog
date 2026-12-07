@@ -56,3 +56,16 @@ describe('Grundgewicht', () => {
     expect(saved.entries.find((e) => e.exerciseId === 'iso-lateral-druecken')).toMatchObject({ baseKg: 8, sets: [{ kg: 40, reps: 8 }] });
   });
 });
+
+describe('Gerätebezogene Schalter', () => {
+  it('«Mitteilung bei Pausenende» löst kein eigenes Backup aus, die Standardpause schon', async () => {
+    await setupFresh();
+    const before = getState().updatedAt;
+    await new Promise((r) => setTimeout(r, 5));
+    await updateSettings({ restPush: true });
+    expect(getState().settings.restPush).toBe(true);
+    expect(getState().updatedAt).toBe(before);
+    await updateSettings({ defaultRestSec: 150 });
+    expect(getState().updatedAt).not.toBe(before);
+  });
+});

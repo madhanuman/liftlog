@@ -12,6 +12,7 @@ import { getState, init, resumeAwake, subscribe } from './state/store';
 import { subscribeRoute } from './state/router';
 import { canUpdateNow, deferredUpdate } from './lib/update';
 import { unlockAudio } from './lib/sound';
+import { startRestPush } from './lib/push';
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   // Neue Version: nie mitten im Training, sondern sobald nichts läuft (Home oder App im Hintergrund)
@@ -45,13 +46,14 @@ window.addEventListener('pointerdown', () => {
 
 const root = createRoot(document.getElementById('root')!);
 init()
-  .then(() =>
+  .then(() => {
+    startRestPush(getState, subscribe);
     root.render(
       <StrictMode>
         <ErrorBoundary>
           <App />
         </ErrorBoundary>
       </StrictMode>,
-    ),
-  )
+    );
+  })
   .catch((e: unknown) => root.render(<Crash error={e} />));

@@ -14,3 +14,5 @@ dev-dist/
 # Playwright
 test-results/
 playwright-report/
+# Push-Server (wrangler dev)
+.wrangler/

@@ -33,13 +33,15 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,mp4}'],
         navigateFallback: '/liftlog/index.html',
         cleanupOutdatedCaches: true,
+        // Mitteilung bei Pausenende (public/push-sw.js)
+        importScripts: ['push-sw.js'],
       },
     }),
   ],
   server: { host: true },
   test: {
     environment: 'node',
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'push/**/*.test.ts'],
     passWithNoTests: true,
   },
 });
