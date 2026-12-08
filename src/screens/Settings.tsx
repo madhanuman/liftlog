@@ -310,6 +310,7 @@ export function Settings() {
           <p style={{ margin: '14px 4px 0', fontSize: 12, fontWeight: 500, color: C.text3, lineHeight: 1.45 }}>
             {sessions.length} {sessions.length === 1 ? 'Einheit' : 'Einheiten'} im Verlauf · {plan.workouts.length} im Plan · {plan.exercises.length} {plan.exercises.length === 1 ? 'Übung' : 'Übungen'} im Katalog
           </p>
+          <p style={{ margin: '6px 4px 0', fontSize: 12, fontWeight: 500, color: C.text3 }}>Version {buildLabel()}</p>
         </div>
       </div>
 
@@ -338,4 +339,9 @@ export function Settings() {
       <Toast text={toast} onDone={() => setToast(null)} />
     </div>
   );
+}
+
+/** Build-Zeitpunkt in Schweizer Zeit, z.B. «08.12.2026, 14:05». */
+function buildLabel(): string {
+  return new Date(__BUILD__).toLocaleString('de-CH', { timeZone: 'Europe/Zurich', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 }

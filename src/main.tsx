@@ -10,27 +10,50 @@ import { App } from './App';
 import { Crash, ErrorBoundary } from './components/Crash';
 import { getState, init, resumeAwake, subscribe } from './state/store';
 import { subscribeRoute } from './state/router';
-import { canUpdateNow, deferredUpdate } from './lib/update';
+import { CHECK_INTERVAL_MS, canUpdateNow, deferredUpdate, getUpdatePhase, setApplyUpdate, setUpdatePhase, shouldCheck } from './lib/update';
 import { unlockAudio } from './lib/sound';
 import { startRestPush } from './lib/push';
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
-  // Neue Version: nie mitten im Training, sondern sobald nichts läuft (Home oder App im Hintergrund)
+  // Neue Version: nie mitten im Training. Auf Home sofort, sonst per Banner «Jetzt laden» oder im Hintergrund.
+  const apply = () => {
+    setUpdatePhase('applying');
+    void updateSW(true);
+  };
+  setApplyUpdate(apply);
   const update = deferredUpdate(
     () => canUpdateNow(getState(), window.location.hash, document.visibilityState === 'hidden'),
-    () => void updateSW(true),
+    apply,
   );
   let lastCheck = Date.now();
   const updateSW = registerSW({
     immediate: true,
-    onNeedRefresh: update.ready,
+    onNeedRefresh() {
+      setUpdatePhase('ready');
+      update.ready();
+    },
     onRegisteredSW(_url, r) {
-      // iOS hält die App lange im Speicher: beim Zurückkehren nach einer neuen Version schauen (höchstens alle 10 Min)
-      document.addEventListener('visibilitychange', () => {
-        if (!r || document.visibilityState !== 'visible' || Date.now() - lastCheck < 10 * 60_000) return;
+      if (!r) return;
+      const check = () => {
         lastCheck = Date.now();
         void r.update().catch(() => undefined);
+      };
+      // Banner «Update wird geladen…», sobald eine neue Version heruntergeladen wird (nicht bei der Erstinstallation)
+      r.addEventListener('updatefound', () => {
+        const sw = r.installing;
+        if (!sw || !navigator.serviceWorker.controller) return;
+        setUpdatePhase('loading');
+        sw.addEventListener('statechange', () => {
+          if (sw.state === 'redundant' && getUpdatePhase() === 'loading') setUpdatePhase('none');
+        });
       });
+      // iOS hält die App lange im Speicher: bei jeder Rückkehr suchen (höchstens 1× pro Minute) und alle 30 Min
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && shouldCheck(lastCheck, Date.now())) check();
+      });
+      setInterval(() => {
+        if (document.visibilityState === 'visible') check();
+      }, CHECK_INTERVAL_MS);
     },
   });
   subscribe(update.check);

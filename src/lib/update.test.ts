@@ -45,3 +45,23 @@ describe('deferredUpdate', () => {
     expect(apply).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('Update-Status', () => {
+  it('meldet Wechsel genau einmal', async () => {
+    const { getUpdatePhase, setUpdatePhase, subscribeUpdate } = await import('./update');
+    const l = vi.fn();
+    const off = subscribeUpdate(l);
+    setUpdatePhase('ready');
+    setUpdatePhase('ready');
+    expect(getUpdatePhase()).toBe('ready');
+    expect(l).toHaveBeenCalledTimes(1);
+    off();
+    setUpdatePhase('none');
+    expect(l).toHaveBeenCalledTimes(1);
+  });
+  it('sucht beim Zurückkehren höchstens einmal pro Minute', async () => {
+    const { shouldCheck } = await import('./update');
+    expect(shouldCheck(0, 30_000)).toBe(false);
+    expect(shouldCheck(0, 60_000)).toBe(true);
+  });
+});

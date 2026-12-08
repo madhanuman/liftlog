@@ -383,3 +383,18 @@ button:disabled {
   justify-content: center;
   pointer-events: none;
 }
+
+.update-banner {
+  position: fixed;
+  left: 20px;
+  right: 20px;
+  top: var(--top);
+  z-index: 90;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.update-banner .chip {
+  pointer-events: auto;
+}

@@ -13,7 +13,7 @@ Ziel: im Gym schnell loggen, sehen was heute dran ist und wo gesteigert wird. Di
 | Backup | Automatisch ins **private** Repo `madhanuman/liftlog-data` über die GitHub-API (Fine-grained-Token) |
 | Sprache | UI nur Deutsch (Schweiz): **kein ß**, immer «ss». Gewicht in kg mit Punkt als Dezimaltrenner (28.5). |
 | Zielgerät | iPhone, Hochformat, 390 × 844 als Referenz, Safe Areas beachten (`env(safe-area-inset-*)`) |
-| App-Updates | Neue Version wird beim Start und beim Zurückkehren in die App gesucht (höchstens alle 10 Min) und eingespielt, sobald nichts läuft: nie während eines Trainings oder Abschlusses; auf Home sofort, sonst wenn die App im Hintergrund ist (`src/lib/update.ts`). |
+| App-Updates | Neue Version wird beim Start, bei jeder Rückkehr in die App (höchstens 1× pro Minute) und alle 30 Min gesucht. Banner oben: «Update wird geladen…», dann «Update verfügbar» mit «Jetzt laden». Eingespielt wird nie während eines Trainings oder Abschlusses (dort kein Banner); auf Home sofort, sonst per Knopf oder wenn die App im Hintergrund ist (`src/lib/update.ts`). Version (Build-Zeitpunkt) steht in den Einstellungen. |
 | Fehler | Stürzt ein Screen ab oder scheitert der Start, erscheint statt eines weissen Bildschirms «Da ist etwas schiefgelaufen» mit «Neu starten» und «Daten als JSON sichern» (Notfall-Export direkt aus IndexedDB). |
 
 **Harte Regel:** In dieses öffentliche Repo kommen **keine Bilder der Figuren** und **kein Token**. Bilder liegen nur in `liftlog-data` und auf dem Gerät.
