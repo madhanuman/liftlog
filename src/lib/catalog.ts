@@ -5,9 +5,9 @@ import type { Exercise, Plan, PlanItem, Workout } from '../types';
  * v2: Alternativen für «Ersetzen», v3: Muskelbilder, v4: Beinpresse zuerst in Limbs A (durch v5 abgelöst),
  * v5: Ganzkörper 3× pro Woche statt Torso/Limbs, v6: 2 Sätze pro Übung, Standardpause, Iso-Lateral → Flachbankdrücken,
  * v7: Einheit «Ganzkörper Hanteln» (freie Gewichte, Smith Machine, Klimmzugstange),
- * v8: passendere Bilder für KH-Reverse-Fly und KH-Overhead.
+ * v8: passendere Bilder für KH-Reverse-Fly und KH-Overhead, v9: eigene Bilder für weitere Übungen.
  */
-export const CATALOG_VERSION = 8;
+export const CATALOG_VERSION = 9;
 
 const ex = (id: string, name: string, short: string, muscle: string, image: string, stepKg: number, bodyweight = false): Exercise => ({
   id,
@@ -21,21 +21,21 @@ const ex = (id: string, name: string, short: string, muscle: string, image: stri
 
 /** Katalog-Erweiterung v2: Alternativen für «Ersetzen» (Bilder pro Muskel, v3). */
 export const CATALOG_V2: Exercise[] = [
-  ex('smith-schraegbank', 'Schrägbankdrücken (Smith Machine)', 'Smith Schräg', 'Brust', 'm_brust.webp', 2.5),
+  ex('smith-schraegbank', 'Schrägbankdrücken (Smith Machine)', 'Smith Schräg', 'Brust', '33_smith-schraegbank.webp', 2.5),
   ex('klimmzuege', 'Klimmzüge (Körpergewicht + Zusatzgewicht)', 'Klimmzüge', 'Rücken', 'm_ruecken.webp', 2.5, true),
   ex('latzug-breit', 'Latzug (breiter Griff)', 'Latzug breit', 'Rücken', 'm_ruecken.webp', 1.5),
-  ex('kh-rudern-einarmig', 'Einarmiges Kurzhantel-Rudern', 'KH-Rudern', 'Rücken', 'm_ruecken.webp', 2),
+  ex('kh-rudern-einarmig', 'Einarmiges Kurzhantel-Rudern', 'KH-Rudern', 'Rücken', '36_kh-rudern-einarmig.webp', 2),
   ex('maschinen-rudern', 'Rudern an der Maschine (brustgestützt)', 'Maschinen-Rudern', 'Rücken', 'm_ruecken.webp', 2.5),
   ex('kh-schulterdruecken', 'Kurzhantel-Schulterdrücken (sitzend)', 'KH-Schulterdrücken', 'Vordere Schulter', 'm_schulter-vorne.webp', 2),
   ex('kabel-reverse-fly', 'Reverse Fly (Kabel)', 'Kabel-Reverse-Fly', 'Hintere Schulter', 'm_schulter-hinten.webp', 1.25),
-  ex('face-pulls', 'Face Pulls (Seil)', 'Face Pulls', 'Hintere Schulter', 'm_schulter-hinten.webp', 1.25),
-  ex('schraegbank-curl', 'Schrägbank-Curl (Kurzhantel)', 'Schrägbank-Curl', 'Bizeps', 'm_bizeps.webp', 1),
+  ex('face-pulls', 'Face Pulls (Seil)', 'Face Pulls', 'Hintere Schulter', '37_face-pulls.webp', 1.25),
+  ex('schraegbank-curl', 'Schrägbank-Curl (Kurzhantel)', 'Schrägbank-Curl', 'Bizeps', '35_schraegbank-curl.webp', 1),
   ex('hammer-curl', 'Hammer Curl (Kurzhantel)', 'Hammer Curl', 'Bizeps', 'm_bizeps.webp', 2),
   ex('pushdown-stange', 'Trizeps-Pushdown (Stange)', 'Pushdown Stange', 'Trizeps', 'm_trizeps.webp', 1.25),
   ex('skull-crusher', 'Skull Crusher (SZ-Stange)', 'Skull Crusher', 'Trizeps', 'm_trizeps.webp', 2.5),
   ex('kabel-kickback', 'Kabel-Kickback', 'Kickback', 'Trizeps', 'm_trizeps.webp', 1.25),
-  ex('dips', 'Dips (Körpergewicht + Zusatzgewicht)', 'Dips', 'Trizeps', 'm_trizeps.webp', 2.5, true),
-  ex('bulgarian-split-squat', 'Bulgarian Split Squat (Kurzhantel)', 'Split Squat', 'Quadrizeps', 'm_quadrizeps.webp', 2),
+  ex('dips', 'Dips (Körpergewicht + Zusatzgewicht)', 'Dips', 'Trizeps', '38_dips.webp', 2.5, true),
+  ex('bulgarian-split-squat', 'Bulgarian Split Squat (Kurzhantel)', 'Split Squat', 'Quadrizeps', '39_bulgarian-split-squat.webp', 2),
   ex('liegender-beinbeuger', 'Liegender Beinbeuger', 'Beinbeuger liegend', 'Hamstrings', 'm_hamstrings.webp', 2.5),
   ex('rumaenisches-kreuzheben', 'Rumänisches Kreuzheben (Kurzhantel)', 'Rum. Kreuzheben', 'Hamstrings', 'm_hamstrings.webp', 2),
 ];
@@ -46,7 +46,7 @@ export const CATALOG_V2: Exercise[] = [
  */
 export const CATALOG_V7: Exercise[] = [
   ex('goblet-kniebeuge', 'Goblet-Kniebeuge (Kettlebell)', 'Goblet-Kniebeuge', 'Quadrizeps', 'm_quadrizeps.webp', 2),
-  ex('schraegbank-rudern', 'Schrägbank-Rudern (Kurzhantel, brustgestützt)', 'Schrägbank-Rudern', 'Rücken', '08_brustgestuetztes-rudern.webp', 2),
+  ex('schraegbank-rudern', 'Schrägbank-Rudern (Kurzhantel, brustgestützt)', 'Schrägbank-Rudern', 'Rücken', '34_schraegbank-rudern.webp', 2),
   ex('kh-seitheben', 'Seitheben (Kurzhantel)', 'KH-Seitheben', 'Seitliche Schulter', '25_seitheben.webp', 1),
   ex('kh-reverse-fly', 'Reverse Fly (Kurzhantel)', 'KH-Reverse-Fly', 'Hintere Schulter', 'm_schulter-hinten.webp', 1),
   ex('kh-overhead-trizeps', 'Overhead Trizeps-Extension (Kurzhantel)', 'KH-Overhead', 'Trizeps', 'm_trizeps.webp', 2),
@@ -58,6 +58,18 @@ const STEP_V7: Readonly<Record<string, { from: number; to: number }>> = { 'schra
 const IMAGES_V8: Readonly<Record<string, { from: string; to: string }>> = {
   'kh-reverse-fly': { from: '10_reverse-pec-deck.webp', to: 'm_schulter-hinten.webp' },
   'kh-overhead-trizeps': { from: '12_overhead-trizeps.webp', to: 'm_trizeps.webp' },
+};
+
+/** v9: eigene Bilder statt Muskel- oder Nachbarbild, nur wenn noch das alte Standardbild gesetzt ist */
+const IMAGES_V9: Readonly<Record<string, { from: string; to: string }>> = {
+  seitheben: { from: '25_seitheben.webp', to: '32_seitheben-maschine.webp' },
+  'smith-schraegbank': { from: 'm_brust.webp', to: '33_smith-schraegbank.webp' },
+  'schraegbank-rudern': { from: '08_brustgestuetztes-rudern.webp', to: '34_schraegbank-rudern.webp' },
+  'schraegbank-curl': { from: 'm_bizeps.webp', to: '35_schraegbank-curl.webp' },
+  'kh-rudern-einarmig': { from: 'm_ruecken.webp', to: '36_kh-rudern-einarmig.webp' },
+  'face-pulls': { from: 'm_schulter-hinten.webp', to: '37_face-pulls.webp' },
+  dips: { from: 'm_trizeps.webp', to: '38_dips.webp' },
+  'bulgarian-split-squat': { from: 'm_quadrizeps.webp', to: '39_bulgarian-split-squat.webp' },
 };
 
 /** v2 hatte Platzhalter-Dateinamen pro Übung; v3 nutzt die Muskelbilder. */
@@ -214,6 +226,9 @@ export function migratePlan(plan: Plan): { plan: Plan; changed: boolean } {
   }
   if (from < 8) {
     exercises = exercises.map((e) => (IMAGES_V8[e.id]?.from === e.image ? { ...e, image: IMAGES_V8[e.id].to } : e));
+  }
+  if (from < 9) {
+    exercises = exercises.map((e) => (IMAGES_V9[e.id]?.from === e.image ? { ...e, image: IMAGES_V9[e.id].to } : e));
   }
   let { workouts, cycle } = plan;
   if (from < 5 && workouts.some((w) => OLD_SPLIT.includes(w.id))) ({ workouts, cycle } = toFullBody(workouts, cycle, exercises));

@@ -39,7 +39,7 @@ describe('Katalog', () => {
     expect(migratePlan(plan).changed).toBe(false);
   });
 
-  it('v2 → v3: Platzhalter-Bilder werden Muskelbilder, eigene Bilder bleiben', () => {
+  it('v2 → v3: Platzhalter-Bilder werden Katalogbilder, eigene Bilder bleiben', () => {
     const p = seedPlanData();
     const v2: Plan = {
       ...p,
@@ -48,7 +48,7 @@ describe('Katalog', () => {
     };
     const { plan, changed } = migratePlan(v2);
     expect(changed).toBe(true);
-    expect(plan.exercises.find((e) => e.id === 'dips')?.image).toBe('m_trizeps.webp');
+    expect(plan.exercises.find((e) => e.id === 'dips')?.image).toBe('38_dips.webp');
     expect(plan.exercises.find((e) => e.id === 'hammer-curl')?.image).toBe('custom/hammer.webp');
     expect(plan.exercises.length).toBe(p.exercises.length);
   });
@@ -306,5 +306,24 @@ describe('Katalog v8: Bilder', () => {
     const own = v7();
     own.exercises = own.exercises.map((e) => (e.id === 'kh-reverse-fly' ? { ...e, image: 'custom/x.webp' } : e));
     expect(migratePlan(own).plan.exercises.find((e) => e.id === 'kh-reverse-fly')?.image).toBe('custom/x.webp');
+  });
+});
+
+describe('Katalog v9: eigene Bilder', () => {
+  it('ersetzt alte Standardbilder, eigene bleiben', () => {
+    const p = seedPlanData();
+    const old: Plan = {
+      ...p,
+      catalog: 8,
+      exercises: p.exercises.map((e) =>
+        e.id === 'seitheben' ? { ...e, image: '25_seitheben.webp' } : e.id === 'dips' ? { ...e, image: 'm_trizeps.webp' } : e.id === 'face-pulls' ? { ...e, image: 'custom/fp.webp' } : e,
+      ),
+    };
+    const r = migratePlan(old).plan;
+    const img = (id: string) => r.exercises.find((e) => e.id === id)?.image;
+    expect(img('seitheben')).toBe('32_seitheben-maschine.webp');
+    expect(img('dips')).toBe('38_dips.webp');
+    expect(img('face-pulls')).toBe('custom/fp.webp');
+    expect(img('kh-seitheben')).toBe('25_seitheben.webp');
   });
 });
