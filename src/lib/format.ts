@@ -83,6 +83,13 @@ export function fmtTime(ts: number): string {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
+/** Zeitpunkt aus ISO-Zeit: «8.12.2026, 14:05» (Ortszeit) */
+export function fmtStamp(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return `${d.getDate()}.${d.getMonth() + 1}.${d.getFullYear()}, ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
 /** Timer: 01:47 */
 export function fmtTimer(sec: number): string {
   const s = Math.max(0, Math.ceil(sec));

@@ -2,13 +2,28 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+import { execSync } from 'node:child_process';
+
+/** Version für die Einstellungen: Build-Zeit und Commit */
+function buildInfo(): { sha: string; time: string } {
+  let sha = process.env.GITHUB_SHA?.slice(0, 7) ?? '';
+  if (!sha) {
+    try {
+      sha = execSync('git rev-parse --short=7 HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+    } catch {
+      sha = 'lokal';
+    }
+  }
+  return { sha, time: new Date().toISOString() };
+}
 
 export default defineConfig({
   base: '/liftlog/',
+  define: { __BUILD__: JSON.stringify(buildInfo()) },
   plugins: [
     react(),
     VitePWA({
-      // neue Version erst einspielen, wenn kein Training läuft (src/lib/update.ts, main.tsx)
+      // neue Version erst einspielen, wenn kein Training läuft; Anmeldung und Banner in src/lib/appUpdate.ts
       registerType: 'prompt',
       injectRegister: false,
       includeAssets: ['icons/apple-touch-icon.png', 'icons/favicon.svg'],

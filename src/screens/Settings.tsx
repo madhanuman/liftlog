@@ -9,10 +9,11 @@ import { retryFailedImages } from '../data/images';
 import type { ConnectResult } from '../data/connect';
 import { buildBackup, parseBackup, toCsv } from '../lib/backupFormat';
 import { shareOrDownload } from '../lib/download';
-import { fmtRelTime, fmtRest, localDate } from '../lib/format';
+import { fmtRelTime, fmtRest, fmtStamp, localDate } from '../lib/format';
 import { keepAwake } from '../lib/wakelock';
 import { audioSessionSupported } from '../lib/sound';
 import { currentSubscription, notificationsDenied, prefetchKey, pushConfigured, pushStatus, pushSupported, subscribePush, TEST_DELAY_MS, testPush, unsubscribePush } from '../lib/push';
+import { BUILD, checkForUpdate } from '../lib/appUpdate';
 import type { Settings as S } from '../types';
 import { C } from '../theme';
 
@@ -104,6 +105,37 @@ function RestPushRows({ onToast }: { onToast: (t: string) => void }) {
         </div>
       )}
     </>
+  );
+}
+
+/** Version (Build-Zeit · Commit) und «Update suchen»; eine neue Version zeigt das Banner oben */
+function AppVersion({ onToast }: { onToast: (t: string) => void }) {
+  const [busy, setBusy] = useState(false);
+  const check = async () => {
+    setBusy(true);
+    const r = await checkForUpdate();
+    setBusy(false);
+    if (r === 'latest') onToast('Du hast die neuste Version');
+    else if (r === 'offline') onToast('Offline · später nochmals versuchen');
+    else if (r === 'unsupported') onToast('Updates nur in der installierten App');
+  };
+  return (
+    <div style={{ marginTop: 18 }}>
+      <p className="lbl">App</p>
+      <div className="g" style={{ borderRadius: 24, padding: '4px 14px' }}>
+        <div className="set">
+          <span style={{ display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0 }}>
+            <span style={{ fontSize: 15, fontWeight: 600 }}>Version</span>
+            <span style={{ fontSize: 12, fontWeight: 500, color: C.text3 }}>
+              {fmtStamp(BUILD.time)} · {BUILD.sha}
+            </span>
+          </span>
+          <button className="btn2" disabled={busy} onClick={() => void check()} style={{ background: C.ink, color: C.white, padding: '0 14px', flexShrink: 0 }}>
+            Update suchen
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -311,6 +343,8 @@ export function Settings() {
             {sessions.length} {sessions.length === 1 ? 'Einheit' : 'Einheiten'} im Verlauf · {plan.workouts.length} im Plan · {plan.exercises.length} {plan.exercises.length === 1 ? 'Übung' : 'Übungen'} im Katalog
           </p>
         </div>
+
+        <AppVersion onToast={setToast} />
       </div>
 
       <Nav active="einstellungen" />

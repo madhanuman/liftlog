@@ -8,6 +8,7 @@ import { Pause } from './screens/Pause';
 import { Finish } from './screens/Finish';
 import { Setup } from './screens/Setup';
 import { SwipeTabs } from './components/SwipeTabs';
+import { UpdateBanner } from './components/UpdateBanner';
 import { History } from './screens/History';
 import { SessionDetail } from './screens/SessionDetail';
 import { Settings } from './screens/Settings';
@@ -92,6 +93,7 @@ export function App() {
     <>
       {tab >= 0 ? <SwipeTabs index={tab}>{screen}</SwipeTabs> : screen}
       <RestWatcher />
+      <UpdateBanner />
     </>
   );
 }

@@ -373,6 +373,40 @@ button:disabled {
     opacity: 0.6;
   }
 }
+/* Update-Banner (src/components/UpdateBanner.tsx): unter der Kopfzeile, Knöpfe oben bleiben frei; Tipps gehen durch, nur der Knopf zählt */
+.upd {
+  position: fixed;
+  left: 20px;
+  right: 20px;
+  top: calc(var(--top) + 52px);
+  z-index: 85;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  animation: fade 0.2s ease-out;
+}
+.upd .chip {
+  gap: 10px;
+  min-height: 40px;
+  box-sizing: border-box;
+  padding: 10px 16px;
+  background: #0e1a14;
+  color: #ffffff;
+  font-size: 14px;
+  box-shadow: 0 8px 24px rgba(14, 26, 20, 0.18);
+}
+.upd button {
+  pointer-events: auto;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 0;
+  background: var(--lime);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
 .toast {
   position: fixed;
   left: 20px;

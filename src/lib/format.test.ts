@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, daysBetween, fmtClock, fmtDateLong, fmtDateRel, fmtKg, fmtTime, fmtTimer, parseKg, recommendationText, shortName, splitName } from './format';
+import { addDays, daysBetween, fmtClock, fmtDateLong, fmtDateRel, fmtKg, fmtStamp, fmtTime, fmtTimer, parseKg, recommendationText, shortName, splitName } from './format';
 import { recommend, recommendFor } from './progression';
 import type { PlanItem } from '../types';
 
@@ -97,5 +97,15 @@ describe('Format', () => {
     expect(recommendationText(recommend(item, { stepKg: 2.5, bodyweight: true }, null), item, { stepKg: 2.5, bodyweight: true }).text).toBe('Noch keine Werte. Start mit Körpergewicht, Ziel 3 × 6.');
     const withKg = { ...item, startKg: 20 };
     expect(recommendationText(recommend(withKg, { stepKg: 2.5, bodyweight: false }, null), withKg, { stepKg: 2.5, bodyweight: false }).text).toBe('Noch keine Werte. Start mit 20 kg, Ziel 3 × 6.');
+  });
+});
+
+describe('fmtStamp (Version in den Einstellungen)', () => {
+  it('Datum und Uhrzeit in Ortszeit, Minuten zweistellig', () => {
+    expect(fmtStamp(new Date(2026, 11, 8, 14, 5).toISOString())).toBe('8.12.2026, 14:05');
+    expect(fmtStamp(new Date(2027, 0, 31, 9, 0).toISOString())).toBe('31.1.2027, 09:00');
+  });
+  it('ohne gültige Zeit: leer', () => {
+    expect(fmtStamp('')).toBe('');
   });
 });
