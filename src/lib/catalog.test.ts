@@ -289,3 +289,22 @@ describe('Katalog v7: Ganzkörper Hanteln (freie Gewichte, Smith Machine, Klimmz
     expect(r.exercises.find((e) => e.id === 'klimmzuege')).toMatchObject({ bodyweight: true, muscle: 'Rücken' });
   });
 });
+
+describe('Katalog v8: Bilder', () => {
+  const v7 = (): Plan => {
+    const p = structuredClone(migratePlan({ ...(structuredClone(rawSeed) as unknown as Plan), catalog: 4 }).plan);
+    p.exercises = p.exercises.map((e) =>
+      e.id === 'kh-reverse-fly' ? { ...e, image: '10_reverse-pec-deck.webp' } : e.id === 'kh-overhead-trizeps' ? { ...e, image: '12_overhead-trizeps.webp' } : e,
+    );
+    return { ...p, catalog: 7 };
+  };
+
+  it('alte Standardbilder werden ersetzt, eigene bleiben', () => {
+    const r = migratePlan(v7()).plan;
+    expect(r.exercises.find((e) => e.id === 'kh-reverse-fly')?.image).toBe('m_schulter-hinten.webp');
+    expect(r.exercises.find((e) => e.id === 'kh-overhead-trizeps')?.image).toBe('m_trizeps.webp');
+    const own = v7();
+    own.exercises = own.exercises.map((e) => (e.id === 'kh-reverse-fly' ? { ...e, image: 'custom/x.webp' } : e));
+    expect(migratePlan(own).plan.exercises.find((e) => e.id === 'kh-reverse-fly')?.image).toBe('custom/x.webp');
+  });
+});

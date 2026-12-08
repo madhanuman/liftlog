@@ -90,14 +90,14 @@ export function Home() {
   return (
     <div className="screen grad">
       <div className="scroll">
-        <div style={greet ? { position: 'relative', margin: 'calc(-1 * var(--top)) -20px 0', padding: 'var(--top) 20px 0', height: 214, boxSizing: 'content-box' } : undefined}>
+        <div style={greet ? { position: 'relative', margin: 'calc(-1 * var(--top)) -20px 0', padding: 'var(--top) 20px 0', height: 300, boxSizing: 'content-box' } : undefined}>
           {greet && (
             <Img
               file={greet}
               pos="center 28%"
               as="div"
               plain
-              style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 'calc(var(--top) + 250px)', WebkitMaskImage: 'linear-gradient(180deg, #000 0%, #000 58%, transparent 96%)', maskImage: 'linear-gradient(180deg, #000 0%, #000 58%, transparent 96%)' }}
+              style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 'calc(var(--top) + 360px)', WebkitMaskImage: 'linear-gradient(180deg, #000 0%, #000 62%, transparent 97%)', maskImage: 'linear-gradient(180deg, #000 0%, #000 62%, transparent 97%)' }}
             />
           )}
           <div style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -117,44 +117,43 @@ export function Home() {
         </h1>
 
         {hero && (
-          <Img file={hero.image} focus={hero.focus} pos="center 35%" as="div" style={{ position: 'relative', height: 268, borderRadius: 32, overflow: 'hidden' }}>
-            <div className="g" style={{ position: 'absolute', left: 10, right: 10, bottom: 10, borderRadius: 24, padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 }}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
-                  <span style={{ fontSize: 12, fontWeight: 600, color: C.text2 }}>{heroLabel}</span>
-                  <span style={{ fontSize: 26, fontWeight: 700, letterSpacing: -0.8 }}>{hero.name}</span>
-                  <span style={{ fontSize: 13, fontWeight: 500, color: C.text2 }}>{heroMeta}</span>
-                </div>
-                <button
-                  className="a"
-                  aria-label={active ? 'Training fortsetzen' : 'Training starten'}
-                  onClick={() => void start()}
-                  style={{ display: 'flex', alignItems: 'center', gap: 8, height: 52, padding: '0 20px 0 16px', borderRadius: 999, background: C.ink, color: C.white, fontSize: 15, fontWeight: 600, flexShrink: 0 }}
-                >
-                  <PlayIcon size={18} color={C.lime} />
-                  {active ? 'Weiter' : 'Start'}
-                </button>
+          <div className="g" style={{ position: 'relative', borderRadius: 28, padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <Img file={hero.image} focus={hero.focus} style={{ width: 64, height: 64, borderRadius: 20, flexShrink: 0 }} />
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, flexGrow: 1 }}>
+                <span style={{ fontSize: 12, fontWeight: 600, color: C.text2 }}>{heroLabel}</span>
+                <span style={{ fontSize: 22, fontWeight: 700, letterSpacing: -0.6, lineHeight: 1.1 }}>{hero.name}</span>
+                <span style={{ fontSize: 13, fontWeight: 500, color: C.text2 }}>{heroMeta}</span>
               </div>
-              {lightHero ? (
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  <span className="chip" style={TONE.hold}>Leichte Woche · halbe Sätze</span>
-                </div>
-              ) : summary && summary.comeback > 0 ? (
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  <span className="chip" style={TONE.hold}>Wiedereinstieg nach {gap} Tagen · rund 10 % leichter</span>
-                </div>
-              ) : (
-                summary && (
-                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                    {summary.up > 0 && <span className="chip" style={TONE.up}>↑ {summary.up} steigern</span>}
-                    {summary.down > 0 && <span className="chip" style={TONE.down}>↓ {summary.down} reduzieren</span>}
-                    {summary.hold > 0 && <span className="chip" style={TONE.hold}>{summary.hold} halten</span>}
-                    {summary.fresh > 0 && <span className="chip" style={TONE.hold}>{summary.fresh} neu</span>}
-                  </div>
-                )
-              )}
+              <button
+                className="a"
+                aria-label={active ? 'Training fortsetzen' : 'Training starten'}
+                onClick={() => void start()}
+                style={{ display: 'flex', alignItems: 'center', gap: 8, height: 52, padding: '0 20px 0 16px', borderRadius: 999, background: C.ink, color: C.white, fontSize: 15, fontWeight: 600, flexShrink: 0 }}
+              >
+                <PlayIcon size={18} color={C.lime} />
+                {active ? 'Weiter' : 'Start'}
+              </button>
             </div>
-          </Img>
+            {lightHero ? (
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                <span className="chip" style={TONE.hold}>Leichte Woche · halbe Sätze</span>
+              </div>
+            ) : summary && summary.comeback > 0 ? (
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                <span className="chip" style={TONE.hold}>Wiedereinstieg nach {gap} Tagen · rund 10 % leichter</span>
+              </div>
+            ) : (
+              summary && (
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  {summary.up > 0 && <span className="chip" style={TONE.up}>↑ {summary.up} steigern</span>}
+                  {summary.down > 0 && <span className="chip" style={TONE.down}>↓ {summary.down} reduzieren</span>}
+                  {summary.hold > 0 && <span className="chip" style={TONE.hold}>{summary.hold} halten</span>}
+                  {summary.fresh > 0 && <span className="chip" style={TONE.hold}>{summary.fresh} neu</span>}
+                </div>
+              )
+            )}
+          </div>
         )}
 
         {!active && deloadOn && settings.deloadUntil && (
@@ -210,22 +209,22 @@ export function Home() {
             return (
               <button key={w.id} className="a" onClick={() => void pick(w.id)} aria-pressed={sel} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, color: sel ? C.ink : C.ink2 }}>
                 {sel ? (
-                  <span style={{ width: 62, height: 62, borderRadius: 999, padding: 3, boxSizing: 'border-box', border: `3px solid ${C.ink}`, display: 'block' }}>
+                  <span style={{ width: 52, height: 52, borderRadius: 999, padding: 3, boxSizing: 'border-box', border: `3px solid ${C.ink}`, display: 'block' }}>
                     <Img file={w.image} focus={w.focus} style={{ width: '100%', height: '100%', borderRadius: 999 }} />
                   </span>
                 ) : w.optionalInCycle ? (
-                  <span style={{ width: 62, height: 62, borderRadius: 999, padding: 3, boxSizing: 'border-box', border: `2px dashed ${C.text4}`, display: 'block' }}>
+                  <span style={{ width: 52, height: 52, borderRadius: 999, padding: 3, boxSizing: 'border-box', border: `2px dashed ${C.text4}`, display: 'block' }}>
                     <Img file={w.image} focus={w.focus} style={{ width: '100%', height: '100%', borderRadius: 999, opacity: 0.7 }} />
                   </span>
                 ) : (
-                  <Img file={w.image} focus={w.focus} style={{ width: 62, height: 62, borderRadius: 999 }} />
+                  <Img file={w.image} focus={w.focus} style={{ width: 52, height: 52, borderRadius: 999 }} />
                 )}
                 <span style={{ fontSize: 12, fontWeight: sel ? 700 : 600 }}>{w.name}</span>
               </button>
             );
           })}
           <button className="a" onClick={() => setFreeOpen(true)} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, color: C.ink2 }}>
-            <span className="g" style={{ width: 62, height: 62, borderRadius: 999, display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box' }}>
+            <span className="g" style={{ width: 52, height: 52, borderRadius: 999, display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box' }}>
               <Icon name="plus" size={22} />
             </span>
             <span style={{ fontSize: 12, fontWeight: 600 }}>Frei</span>
