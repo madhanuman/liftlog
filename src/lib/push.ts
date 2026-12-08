@@ -7,8 +7,8 @@ import { createRestPushSync, type PushMessage } from './restPush';
 import type { ActiveSession } from './active';
 import type { Plan, Settings } from '../types';
 
-/** Adresse des Push-Servers (nach dem ersten Deploy eingetragen; VITE_PUSH_URL für Tests). Leer: Funktion ausgeblendet. */
-export const PUSH_URL: string = import.meta.env.VITE_PUSH_URL ?? '';
+/** Adresse des Push-Servers (aus dem Deploy-Log von push-worker.yml; VITE_PUSH_URL für Tests). Leer: Funktion ausgeblendet. */
+export const PUSH_URL: string = import.meta.env.VITE_PUSH_URL ?? 'https://liftlog-push.liftlog-a4ba09.workers.dev';
 const KEY_LS = 'liftlog.pushKey';
 
 export function pushConfigured(): boolean {
