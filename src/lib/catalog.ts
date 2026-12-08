@@ -4,9 +4,10 @@ import type { Exercise, Plan, PlanItem, Workout } from '../types';
  * Stand des Übungskatalogs/Plans. Höher = neue Übungen, Umbenennungen oder Planänderungen werden einmalig angewendet.
  * v2: Alternativen für «Ersetzen», v3: Muskelbilder, v4: Beinpresse zuerst in Limbs A (durch v5 abgelöst),
  * v5: Ganzkörper 3× pro Woche statt Torso/Limbs, v6: 2 Sätze pro Übung, Standardpause, Iso-Lateral → Flachbankdrücken,
- * v7: Einheit «Ganzkörper Hanteln» (freie Gewichte, Smith Machine, Klimmzugstange).
+ * v7: Einheit «Ganzkörper Hanteln» (freie Gewichte, Smith Machine, Klimmzugstange),
+ * v8: passendere Bilder für KH-Reverse-Fly und KH-Overhead.
  */
-export const CATALOG_VERSION = 7;
+export const CATALOG_VERSION = 8;
 
 const ex = (id: string, name: string, short: string, muscle: string, image: string, stepKg: number, bodyweight = false): Exercise => ({
   id,
@@ -47,11 +48,17 @@ export const CATALOG_V7: Exercise[] = [
   ex('goblet-kniebeuge', 'Goblet-Kniebeuge (Kettlebell)', 'Goblet-Kniebeuge', 'Quadrizeps', 'm_quadrizeps.webp', 2),
   ex('schraegbank-rudern', 'Schrägbank-Rudern (Kurzhantel, brustgestützt)', 'Schrägbank-Rudern', 'Rücken', '08_brustgestuetztes-rudern.webp', 2),
   ex('kh-seitheben', 'Seitheben (Kurzhantel)', 'KH-Seitheben', 'Seitliche Schulter', '25_seitheben.webp', 1),
-  ex('kh-reverse-fly', 'Reverse Fly (Kurzhantel)', 'KH-Reverse-Fly', 'Hintere Schulter', '10_reverse-pec-deck.webp', 1),
-  ex('kh-overhead-trizeps', 'Overhead Trizeps-Extension (Kurzhantel)', 'KH-Overhead', 'Trizeps', '12_overhead-trizeps.webp', 2),
+  ex('kh-reverse-fly', 'Reverse Fly (Kurzhantel)', 'KH-Reverse-Fly', 'Hintere Schulter', 'm_schulter-hinten.webp', 1),
+  ex('kh-overhead-trizeps', 'Overhead Trizeps-Extension (Kurzhantel)', 'KH-Overhead', 'Trizeps', 'm_trizeps.webp', 2),
 ];
 /** v7: frühere Katalogwerte, die nur geändert werden, wenn sie noch so sind */
 const STEP_V7: Readonly<Record<string, { from: number; to: number }>> = { 'schraegbank-curl': { from: 2, to: 1 } };
+
+/** v8: Bilder, die nur geändert werden, wenn sie noch so sind */
+const IMAGES_V8: Readonly<Record<string, { from: string; to: string }>> = {
+  'kh-reverse-fly': { from: '10_reverse-pec-deck.webp', to: 'm_schulter-hinten.webp' },
+  'kh-overhead-trizeps': { from: '12_overhead-trizeps.webp', to: 'm_trizeps.webp' },
+};
 
 /** v2 hatte Platzhalter-Dateinamen pro Übung; v3 nutzt die Muskelbilder. */
 const V2_IMAGES: Record<string, string> = {
@@ -204,6 +211,9 @@ export function migratePlan(plan: Plan): { plan: Plan; changed: boolean } {
     exercises = exercises.map((e) => (STEP_V7[e.id]?.from === e.stepKg ? { ...e, stepKg: STEP_V7[e.id].to } : e));
     const ids = new Set(exercises.map((e) => e.id));
     for (const e of CATALOG_V7) if (!ids.has(e.id)) exercises.push({ ...e });
+  }
+  if (from < 8) {
+    exercises = exercises.map((e) => (IMAGES_V8[e.id]?.from === e.image ? { ...e, image: IMAGES_V8[e.id].to } : e));
   }
   let { workouts, cycle } = plan;
   if (from < 5 && workouts.some((w) => OLD_SPLIT.includes(w.id))) ({ workouts, cycle } = toFullBody(workouts, cycle, exercises));
