@@ -135,6 +135,13 @@ export function baseName(ex: Pick<Exercise, 'name'> | undefined): string {
   return ex ? splitName(ex.name).base : '?';
 }
 
+/** Name für Listen: Grundname, mit Zusatz («Latzug · breiter Griff»), wenn eine andere Übung gleich heisst. */
+export function listName(ex: Pick<Exercise, 'id' | 'name'>, all: Pick<Exercise, 'id' | 'name'>[]): string {
+  const { base, detail } = splitName(ex.name);
+  const twin = all.some((o) => o.id !== ex.id && splitName(o.name).base.toLowerCase() === base.toLowerCase());
+  return twin && detail ? `${base} · ${detail}` : base;
+}
+
 export function repRange(item: Pick<PlanItem, 'repMin' | 'repMax'>): string {
   return item.repMin === item.repMax ? `${item.repMin}` : `${item.repMin}–${item.repMax}`;
 }

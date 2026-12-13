@@ -5,9 +5,10 @@ import type { Exercise, Plan, PlanItem, Workout } from '../types';
  * v2: Alternativen für «Ersetzen», v3: Muskelbilder, v4: Beinpresse zuerst in Limbs A (durch v5 abgelöst),
  * v5: Ganzkörper 3× pro Woche statt Torso/Limbs, v6: 2 Sätze pro Übung, Standardpause, Iso-Lateral → Flachbankdrücken,
  * v7: Einheit «Ganzkörper Hanteln» (freie Gewichte, Smith Machine, Klimmzugstange),
- * v8: passendere Bilder für KH-Reverse-Fly und KH-Overhead, v9: eigene Bilder für weitere Übungen.
+ * v8: passendere Bilder für KH-Reverse-Fly und KH-Overhead, v9: eigene Bilder für weitere Übungen,
+ * v10: Klimmzüge statt einarmigem Latzug in B, doppeltes «Rudern an der Maschine» entfernt.
  */
-export const CATALOG_VERSION = 9;
+export const CATALOG_VERSION = 10;
 
 const ex = (id: string, name: string, short: string, muscle: string, image: string, stepKg: number, bodyweight = false): Exercise => ({
   id,
@@ -25,7 +26,6 @@ export const CATALOG_V2: Exercise[] = [
   ex('klimmzuege', 'Klimmzüge (Körpergewicht + Zusatzgewicht)', 'Klimmzüge', 'Rücken', 'm_ruecken.webp', 2.5, true),
   ex('latzug-breit', 'Latzug (breiter Griff)', 'Latzug breit', 'Rücken', 'm_ruecken.webp', 1.5),
   ex('kh-rudern-einarmig', 'Einarmiges Kurzhantel-Rudern', 'KH-Rudern', 'Rücken', '36_kh-rudern-einarmig.webp', 2),
-  ex('maschinen-rudern', 'Rudern an der Maschine (brustgestützt)', 'Maschinen-Rudern', 'Rücken', 'm_ruecken.webp', 2.5),
   ex('kh-schulterdruecken', 'Kurzhantel-Schulterdrücken (sitzend)', 'KH-Schulterdrücken', 'Vordere Schulter', 'm_schulter-vorne.webp', 2),
   ex('kabel-reverse-fly', 'Reverse Fly (Kabel)', 'Kabel-Reverse-Fly', 'Hintere Schulter', 'm_schulter-hinten.webp', 1.25),
   ex('face-pulls', 'Face Pulls (Seil)', 'Face Pulls', 'Hintere Schulter', '37_face-pulls.webp', 1.25),
@@ -148,7 +148,7 @@ const FULL_BODY = [
     item('brustgestuetztes-rudern', 2, 8, 10, 90, null),
     item('schraege-brustpresse', 2, 8, 10, 55, null),
     item('sitzender-beinbeuger', 2, 10, 12, 35, null),
-    item('einarmiger-latzug', 2, 10, 12, 15, null),
+    item('klimmzuege', 2, 6, 10, null, null),
     item('pec-deck', 2, 12, 15, 35, null, true),
     item('seitheben', 2, 12, 20, 30, null),
     item('preacher-curl', 2, 8, 12, 35, null, true),
@@ -242,7 +242,26 @@ export function migratePlan(plan: Plan): { plan: Plan; changed: boolean } {
     const after = workouts.reduce((last, w, i) => (FULL_BODY_IDS.includes(w.id) ? i : last), -1);
     workouts = [...workouts.slice(0, after + 1), structuredClone(HANTELN), ...workouts.slice(after + 1)];
   }
+  if (from < 10) ({ exercises, workouts } = v10(exercises, workouts));
   return { plan: { ...plan, exercises, workouts, cycle, catalog: CATALOG_VERSION }, changed: true };
+}
+
+/**
+ * v10: In B Klimmzüge statt einarmigem Kabel-Latzug (vertikaler Zug mit mehr Last, Latzug ist schon in A und C).
+ * «Rudern an der Maschine (brustgestützt)» ist dieselbe Übung wie T-Bar-Rudern (brustgestützt): fällt weg,
+ * wenn keine Einheit sie nutzt. Der Verlauf bleibt unverändert.
+ */
+function v10(exercises: Exercise[], workouts: Workout[]): { exercises: Exercise[]; workouts: Workout[] } {
+  const b = workouts.find((w) => w.id === 'ganzkoerper-b');
+  if (b?.items.some((it) => it.exerciseId === 'einarmiger-latzug') && !b.items.some((it) => it.exerciseId === 'klimmzuege')) {
+    if (!exercises.some((e) => e.id === 'klimmzuege')) exercises = [...exercises, { ...CATALOG_V2.find((e) => e.id === 'klimmzuege')! }];
+    workouts = workouts.map((w) =>
+      w !== b ? w : { ...w, items: w.items.map((it) => (it.exerciseId === 'einarmiger-latzug' ? { ...it, exerciseId: 'klimmzuege', repMin: 6, repMax: 10, startKg: null } : it)) },
+    );
+  }
+  const used = workouts.some((w) => w.items.some((it) => it.exerciseId === 'maschinen-rudern'));
+  if (!used) exercises = exercises.filter((e) => e.id !== 'maschinen-rudern');
+  return { exercises, workouts };
 }
 
 /** Eigene Einheiten bleiben (auch im Zyklus); Bilder und eigene Startgewichte der alten Einheiten werden übernommen. */

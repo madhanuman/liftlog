@@ -143,6 +143,13 @@ describe('Überspringen, Später, Reihenfolge, Ersetzen', () => {
     expect(s.items[1].targets).toHaveLength(3);
   });
 
+  it('Ersetzen übernimmt den eigenen Wiederholungsbereich aus dem Plan', () => {
+    const s0 = startSession(w('torso-a'), plan, history, 0, 'd');
+    const s = replaceItem(s0, 'k1', ex('einarmiger-latzug'), history, { repMin: 6, repMax: 10 });
+    expect(s.items[1]).toMatchObject({ repMin: 6, repMax: 10 });
+    expect(replaceItem(s0, 'k1', ex('einarmiger-latzug'), history).items[1]).toMatchObject({ repMin: s0.items[1].repMin, repMax: s0.items[1].repMax });
+  });
+
   it('Ersetzen nach geloggten Sätzen behält diese bei der alten Übung', () => {
     let s = startSession(w('torso-a'), plan, [], 0, 'd');
     s = doSet(s).session; // k0: 1 Satz

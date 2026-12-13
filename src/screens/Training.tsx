@@ -123,8 +123,9 @@ export function Training() {
 
   return (
     <div className="screen grad">
-      <div className="scroll" style={{ paddingBottom: 120 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+      {/* Spalte: das Bild wächst in den freien Platz (grosse iPhones), alles andere behält seine Höhe */}
+      <div className="scroll" style={{ paddingBottom: 120, display: 'flex', flexDirection: 'column' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
           <button className="cb g a" aria-label="Zurück" onClick={() => go('', true)}>
             <Icon name="back" />
           </button>
@@ -144,7 +145,7 @@ export function Training() {
           </button>
         </div>
 
-        <Img file={ex.image} focus={ex.focus} pos="center 22%" as="div" style={{ position: 'relative', height: 200, borderRadius: 32, overflow: 'hidden', marginTop: 16 }}>
+        <Img file={ex.image} focus={ex.focus} pos="center 22%" as="div" style={{ position: 'relative', flex: '1 0 200px', maxHeight: 400, borderRadius: 32, overflow: 'hidden', marginTop: 16 }}>
           <span className="chip g" style={{ position: 'absolute', top: 12, left: 12, fontSize: 12 }}>
             Übung {idx + 1} von {active.items.length}
           </span>
@@ -168,14 +169,14 @@ export function Training() {
           </div>
         </Img>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 14 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 14, flexShrink: 0 }}>
           <span className="chip" style={{ ...TONE[recText.chip.tone], flexShrink: 0 }}>
             {recText.chip.label}
           </span>
           <span style={{ fontSize: 13, fontWeight: 500, color: C.text2, lineHeight: 1.35 }}>{recText.text}</span>
         </div>
 
-        <div className="g" style={{ marginTop: 14, borderRadius: 28, padding: 18, display: 'flex', flexDirection: 'column', gap: 14, boxShadow: '0 10px 40px rgba(14,26,20,.06)' }}>
+        <div className="g" style={{ flexShrink: 0, marginTop: 14, borderRadius: 28, padding: 18, display: 'flex', flexDirection: 'column', gap: 14, boxShadow: '0 10px 40px rgba(14,26,20,.06)' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span style={{ fontSize: 15, fontWeight: 700 }}>
               Satz {setIdx + 1} von {Math.max(it.sets, setIdx + 1)}
@@ -259,7 +260,7 @@ export function Training() {
         </div>
 
         {/* Polster oben/unten für die vergrösserte Tippfläche (.hit), Position bleibt gleich */}
-        <div className="hscroll" style={{ display: 'flex', gap: 6, padding: '8px 2px', margin: '6px -2px -6px' }}>
+        <div className="hscroll" style={{ display: 'flex', gap: 6, padding: '8px 2px', margin: '6px -2px -6px', flexShrink: 0 }}>
           {Array.from({ length: it.sets }, (_, i) => {
             const done = i < it.logged.length;
             const cur = i === setIdx;

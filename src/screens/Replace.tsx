@@ -8,7 +8,7 @@ import { currentIndex, currentItem } from '../lib/active';
 import { lastPerformance, workingKg } from '../lib/progression';
 import { exById, uniqueId } from '../lib/planUtil';
 import { RELATED } from '../lib/catalog';
-import { baseName, fmtKg, shortName } from '../lib/format';
+import { fmtKg, listName, shortName } from '../lib/format';
 import { sortSessionsDesc } from '../lib/sessions';
 import type { Exercise } from '../types';
 import { C } from '../theme';
@@ -81,7 +81,7 @@ export function Replace() {
       >
         <Img file={o.image} focus={o.focus} style={{ width: 56, height: 56, borderRadius: 18, flexShrink: 0 }} />
         <span style={{ display: 'flex', flexDirection: 'column', gap: 2, flexGrow: 1, minWidth: 0 }}>
-          <span style={{ fontSize: 15, fontWeight: 700 }}>{baseName(o)}</span>
+          <span style={{ fontSize: 15, fontWeight: 700 }}>{listName(o, plan.exercises)}</span>
           <span style={{ fontSize: 13, fontWeight: 500, color: C.text2 }}>{lastLabel(o.id)}</span>
         </span>
         <span

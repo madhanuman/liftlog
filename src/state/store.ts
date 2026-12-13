@@ -301,7 +301,8 @@ export async function reorderActive(openKeys: string[]): Promise<void> {
 
 export async function replaceCurrent(key: string, exerciseId: string): Promise<void> {
   const ex = state.plan.exercises.find((e) => e.id === exerciseId);
-  if (state.active && ex) await setActive(replaceItem(state.active, key, ex, state.sessions));
+  const own = state.plan.workouts.flatMap((w) => w.items).find((x) => x.exerciseId === exerciseId);
+  if (state.active && ex) await setActive(replaceItem(state.active, key, ex, state.sessions, own));
 }
 
 export async function restAdjust(delta: number): Promise<void> {

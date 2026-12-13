@@ -6,7 +6,7 @@ import { ImageEditor } from '../components/ImageEditor';
 import { go } from '../state/router';
 import { getState, savePlan, saveWorkout, useApp } from '../state/store';
 import { exById, uniqueId } from '../lib/planUtil';
-import { baseName, fmtKg, fmtRest, parseKg, repRange } from '../lib/format';
+import { baseName, fmtKg, listName, fmtRest, parseKg, repRange } from '../lib/format';
 import { currentBaseKg } from '../lib/machine';
 import { jumpHint, roundKg } from '../lib/progression';
 import type { Exercise, Plan, PlanItem, Session, Workout } from '../types';
@@ -91,12 +91,12 @@ function TextField({ label, value, onCommit, placeholder, list }: { label: strin
   );
 }
 
-function ExerciseRow({ ex, meta, onClick, right }: { ex: Exercise; meta: string; onClick: () => void; right?: ReactNode }) {
+function ExerciseRow({ ex, all, meta, onClick, right }: { ex: Exercise; all: Exercise[]; meta: string; onClick: () => void; right?: ReactNode }) {
   return (
     <button className="row a g" onClick={onClick} style={{ borderRadius: 22, padding: '8px 14px 8px 8px' }}>
       <Img file={ex.image} focus={ex.focus} style={{ width: 48, height: 48, borderRadius: 999, flexShrink: 0 }} />
       <span style={{ display: 'flex', flexDirection: 'column', gap: 2, flexGrow: 1, minWidth: 0 }}>
-        <span style={{ fontSize: 15, fontWeight: 700 }}>{baseName(ex)}</span>
+        <span style={{ fontSize: 15, fontWeight: 700 }}>{listName(ex, all)}</span>
         <span style={{ fontSize: 13, fontWeight: 500, color: C.text2 }}>{meta}</span>
       </span>
       {right ?? <Icon name="chevron" color={C.text4} />}
@@ -163,7 +163,7 @@ export function PlanList() {
               {plan.exercises
                 .filter((e) => (e.muscle || 'Ohne Muskel') === m)
                 .map((e) => (
-                  <ExerciseRow key={e.id} ex={e} meta={`Schritt ${fmtKg(e.stepKg)} kg${e.bodyweight ? ' · Körpergewicht' : ''}`} onClick={() => go(`plan/uebung/${e.id}`)} />
+                  <ExerciseRow key={e.id} ex={e} all={plan.exercises} meta={`Schritt ${fmtKg(e.stepKg)} kg${e.bodyweight ? ' · Körpergewicht' : ''}`} onClick={() => go(`plan/uebung/${e.id}`)} />
                 ))}
             </div>
           ))}
@@ -192,7 +192,7 @@ function ItemCard({ it, i, w, plan, sessions, onChange, onMove, onRemove }: { it
         </span>
         <Img file={ex.image} focus={ex.focus} style={{ width: 44, height: 44, borderRadius: 999, flexShrink: 0 }} />
         <button className="a" onClick={() => go(`plan/uebung/${ex.id}`)} style={{ display: 'flex', flexDirection: 'column', gap: 1, flexGrow: 1, minWidth: 0, textAlign: 'left' }}>
-          <span style={{ fontSize: 15, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{baseName(ex)}</span>
+          <span style={{ fontSize: 15, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{listName(ex, plan.exercises)}</span>
           <span style={{ fontSize: 12, fontWeight: 500, color: C.text3 }}>
             {it.sets} × {repRange(it)}
             {ex.muscle ? ` · ${ex.muscle}` : ''}
@@ -277,7 +277,7 @@ export function ExercisePicker({ onPick, onClose, exclude }: { onPick: (id: stri
           </button>
         )}
         {list.map((e) => (
-          <ExerciseRow key={e.id} ex={e} meta={e.muscle || 'ohne Muskel'} onClick={() => onPick(e.id)} right={<Icon name="plus" color={C.ink} />} />
+          <ExerciseRow key={e.id} ex={e} all={plan.exercises} meta={e.muscle || 'ohne Muskel'} onClick={() => onPick(e.id)} right={<Icon name="plus" color={C.ink} />} />
         ))}
       </div>
     </Sheet>

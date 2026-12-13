@@ -214,15 +214,19 @@ export function reorder(s: ActiveSession, openKeys: string[]): ActiveSession {
 }
 
 /** Übung ersetzen. Bereits geloggte Sätze bleiben bei der alten Übung. */
-export function replaceItem(s: ActiveSession, key: string, ex: Exercise, sessions: Session[]): ActiveSession {
+/**
+ * Ersetzt eine Übung. `own`: Wiederholungsbereich der neuen Übung aus dem Plan (falls sie dort vorkommt),
+ * sonst gilt der Bereich des Platzes.
+ */
+export function replaceItem(s: ActiveSession, key: string, ex: Exercise, sessions: Session[], own?: Pick<PlanItem, 'repMin' | 'repMax'>): ActiveSession {
   const i = s.items.findIndex((x) => x.key === key);
   if (i < 0) return s;
   const old = s.items[i];
   const planLike: PlanItem = {
     exerciseId: ex.id,
     sets: Math.max(1, old.sets - old.logged.length),
-    repMin: old.repMin,
-    repMax: old.repMax,
+    repMin: own?.repMin ?? old.repMin,
+    repMax: own?.repMax ?? old.repMax,
     startKg: null,
     restSec: old.restSec,
     supersetWithNext: false,
@@ -234,6 +238,8 @@ export function replaceItem(s: ActiveSession, key: string, ex: Exercise, session
     ...old,
     exerciseId: ex.id,
     sets: planLike.sets,
+    repMin: planLike.repMin,
+    repMax: planLike.repMax,
     startKg: null,
     status: 'todo',
     logged: [],

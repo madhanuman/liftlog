@@ -12,9 +12,13 @@ import { subscribeRoute } from './state/router';
 import { startAppUpdate } from './lib/appUpdate';
 import { unlockAudio } from './lib/sound';
 import { startRestPush } from './lib/push';
+import { startViewportFix } from './lib/viewportFix';
 
 // Neue Version: sichtbar laden und einspielen, sobald kein Training läuft (lib/appUpdate.ts)
 startAppUpdate(getState, subscribe, subscribeRoute);
+
+// iOS: verschobene Tippflächen nach der Tastatur (lib/viewportFix.ts)
+startViewportFix();
 
 // iOS: Ton und Wach-Video brauchen eine Nutzeraktion
 window.addEventListener('pointerdown', () => {

@@ -327,3 +327,28 @@ describe('Katalog v9: eigene Bilder', () => {
     expect(img('kh-seitheben')).toBe('25_seitheben.webp');
   });
 });
+
+describe('Katalog v10', () => {
+  const v9 = (): Plan => {
+    const p = seedPlanData();
+    const b = p.workouts.find((w) => w.id === 'ganzkoerper-b')!;
+    b.items = b.items.map((it) => (it.exerciseId === 'klimmzuege' ? { ...it, exerciseId: 'einarmiger-latzug', repMin: 10, repMax: 12, startKg: 15 } : it));
+    p.exercises.push({ id: 'maschinen-rudern', name: 'Rudern an der Maschine (brustgestützt)', muscle: 'Rücken', image: 'm_ruecken.webp', stepKg: 2.5, bodyweight: false });
+    return { ...p, catalog: 9 };
+  };
+
+  it('Klimmzüge statt einarmigem Latzug in B, doppeltes Maschinen-Rudern weg', () => {
+    const { plan } = migratePlan(v9());
+    const b = plan.workouts.find((w) => w.id === 'ganzkoerper-b')!;
+    expect(b.items.some((it) => it.exerciseId === 'einarmiger-latzug')).toBe(false);
+    expect(b.items[3]).toMatchObject({ exerciseId: 'klimmzuege', repMin: 6, repMax: 10, startKg: null });
+    expect(plan.exercises.some((e) => e.id === 'maschinen-rudern')).toBe(false);
+    expect(plan.exercises.some((e) => e.id === 'einarmiger-latzug')).toBe(true);
+  });
+
+  it('lässt Maschinen-Rudern, wenn eine Einheit es nutzt', () => {
+    const p = v9();
+    p.workouts[0].items[3] = { ...p.workouts[0].items[3], exerciseId: 'maschinen-rudern' };
+    expect(migratePlan(p).plan.exercises.some((e) => e.id === 'maschinen-rudern')).toBe(true);
+  });
+});

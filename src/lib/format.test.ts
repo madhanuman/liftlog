@@ -109,3 +109,17 @@ describe('fmtStamp (Version in den Einstellungen)', () => {
     expect(fmtStamp('')).toBe('');
   });
 });
+
+describe('listName', () => {
+  it('zeigt den Zusatz nur bei gleichem Grundnamen', async () => {
+    const { listName } = await import('./format');
+    const all = [
+      { id: 'a', name: 'Latzug (neutraler Griff)' },
+      { id: 'b', name: 'Latzug (breiter Griff)' },
+      { id: 'c', name: 'Bayesian Curl (Kabel)' },
+    ];
+    expect(listName(all[0], all)).toBe('Latzug · neutraler Griff');
+    expect(listName(all[1], all)).toBe('Latzug · breiter Griff');
+    expect(listName(all[2], all)).toBe('Bayesian Curl');
+  });
+});
