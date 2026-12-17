@@ -1029,3 +1029,219 @@ button:disabled {
     height: 36px !important;
   }
 }
+
+/* Übungspaare bleiben in Vorschau, Training und Pause in derselben Reihenfolge. */
+.preview-list > .pair-preview {
+  display: grid;
+  align-items: stretch;
+  justify-content: stretch;
+  gap: 6px;
+  background: #e1f0df;
+  border-left: 4px solid #327355;
+}
+.pair-preview > b {
+  color: #235339;
+  font-size: 12px;
+}
+.preview-member {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+.duo-head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.pair {
+  min-width: 0;
+  flex: 1;
+  padding: 8px;
+  border-radius: 20px;
+  color: white;
+  background: #26372e;
+}
+.pair-caption,
+.pair-member {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.pair-caption {
+  font-size: 12px;
+  justify-content: space-between;
+  padding: 0 5px 7px;
+}
+.pair-caption span {
+  color: #daeadf;
+  font-size: 11px;
+}
+.pair-line {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+.pair-member {
+  min-width: 0;
+  padding: 6px;
+  border-radius: 14px;
+  text-align: left;
+  color: white;
+  background: #364d40;
+  line-height: 1.22;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+.pair-member.selected {
+  background: var(--lime);
+  color: var(--ink);
+}
+.pair-member .im {
+  flex: none;
+  width: 36px;
+  height: 50px;
+  border-radius: 10px;
+}
+.pair-member strong {
+  display: block;
+  font-size: 14px;
+  letter-spacing: -0.25px;
+}
+.pair-member small {
+  display: block;
+  color: inherit;
+  font-weight: 600;
+  font-size: 11px;
+  margin-top: 3px;
+}
+@media (max-width: 400px) {
+  .duo-head .pair-member .im {
+    width: 29px;
+    height: 44px;
+  }
+  .duo-head .pair-member strong {
+    font-size: 13px;
+  }
+}
+@media (max-width: 360px) {
+  .pair-line {
+    grid-template-columns: 1fr;
+  }
+  .pair-member .im {
+    height: 34px;
+  }
+  .pair-caption span {
+    display: none;
+  }
+}
+
+/* Platz für die nächsten Übungen und den Timer freihalten. */
+.screen.rest-screen {
+  display: flex;
+  flex-direction: column;
+  padding: var(--top) 18px var(--bottom);
+  gap: clamp(6px, 1.5vh, 16px);
+  overflow-y: auto;
+}
+.rest-screen > * {
+  flex: none;
+}
+.rest-header {
+  order: -1;
+}
+.rest-screen .rest-art {
+  flex: 1 0 115px;
+  position: relative;
+  max-height: 95vw;
+  margin: 0 -18px;
+  border-radius: 22px 22px 0 0;
+}
+.rest-next,
+.rest-buttons {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+}
+.rest-count {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 5px;
+}
+.rest-buttons {
+  margin-top: auto;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(5px, 2.5vw, 12px);
+}
+@media (max-height: 710px) {
+  .screen.rest-screen {
+    gap: 5px;
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+  }
+  .rest-count {
+    gap: 2px;
+  }
+  .rest-header .chip {
+    height: auto !important;
+    line-height: 1.2;
+  }
+}
+@media (max-width: 360px) {
+  .rest-next .pair-line {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .rest-next .pair-member {
+    font-size: 11px;
+    padding: 4px;
+  }
+  .rest-next .pair-member strong {
+    font-size: 12px;
+  }
+  .rest-next .pair-member .im {
+    width: 25px;
+  }
+  .rest-buttons button {
+    min-width: 44px;
+  }
+}
+.moment-label,
+.quick-moment {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ink);
+  color: var(--lime);
+  border-radius: 24px;
+  font-weight: 700;
+  font-size: 13px;
+}
+.moment-label {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 4px;
+  padding: 8px 14px;
+  text-align: center;
+  width: max-content;
+  max-width: 80%;
+}
+.quick-moment {
+  gap: 8px;
+  font-size: 12px;
+}
+.quick-moment .im,
+.new-art .im {
+  width: 62px;
+  height: 44px;
+  border-radius: 14px;
+  flex-shrink: 0;
+}
+.new-art {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}

@@ -1,10 +1,11 @@
-import { useEffect, useMemo } from 'react';
-import { BackupChip, PrimaryButton, Seg } from '../components/ui';
+import { useEffect, useMemo, useState } from 'react';
+import { BackupChip, PrimaryButton, Seg, Sheet, SheetHead } from '../components/ui';
 import { Img } from '../components/Img';
 import { go } from '../state/router';
 import { confirmFinish, setFinishChoice } from '../state/store';
 import { useGym } from '../state/useGym';
 import { chapters, milestones } from '../lib/story';
+import { finishImage } from '../lib/moments';
 import { SHORT_LIMIT } from '../lib/program';
 import { setCount, volume } from '../lib/sessions';
 import { recommendFor } from '../lib/progression';
@@ -36,6 +37,7 @@ function recordLabel(x: PersonalRecord, machine: boolean): string {
 
 export function Finish() {
   const { basePlan, finish, sessions, plan, settings, history } = useGym();
+  const [zoom, setZoom] = useState(false);
   const session = finish ? sessions.find((s) => s.id === finish.sessionId) : null;
 
   useEffect(() => {
@@ -83,6 +85,7 @@ export function Finish() {
 
   if (!finish || !session) return <div className="screen plain" />;
 
+  const art = finishImage(session, sessions, plan.finishImage);
   const workout = plan.workouts.find((w) => w.id === session.workoutId);
   const actionable = next.filter((x) => x.trend === 'up' || x.trend === 'down');
   const shown = [...actionable, ...next.filter((x) => x.trend !== 'up' && x.trend !== 'down').slice(0, Math.max(0, 3 - actionable.length))];
@@ -98,8 +101,9 @@ export function Finish() {
     <div className="screen plain">
       <div className="scroll" style={{ padding: 0 }}>
         <Img
-          file={unlocked[0]?.file ?? plan.finishImage}
-          pos="center 22%"
+          file={art}
+          className={session.partial ? 'finish-early' : 'finish-full'}
+          pos={session.partial ? 'center 15%' : 'center top'}
           as="div"
           style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 'calc(330px + var(--off))' }}
         >
@@ -109,13 +113,19 @@ export function Finish() {
               left: 0,
               right: 0,
               bottom: 0,
-              height: 170,
-              background: `linear-gradient(180deg, rgba(244,241,231,0) 0%, ${C.bg} 92%)`,
+              height: 125,
+              background: `linear-gradient(180deg, rgba(244,241,231,0) 0%, ${C.bg} 64%)`,
             }}
           />
         </Img>
 
-        <div style={{ position: 'relative', padding: 'calc(250px + var(--off)) 20px 120px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <button
+          className="a"
+          aria-label="Abschlussbild vergrössern"
+          onClick={() => setZoom(true)}
+          style={{ position: 'relative', display: 'block', width: '100%', height: 'calc(276px + var(--off))' }}
+        />
+        <div style={{ position: 'relative', padding: '0 20px 120px', display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
             <span style={{ fontSize: 13, fontWeight: 600, color: C.text2 }}>
               {fmtDateLong(session.date)}
@@ -127,14 +137,27 @@ export function Finish() {
             </h1>
           </div>
 
-          {session.short && session.durationSec === SHORT_LIMIT && (
+          {session.partial && (
+            <div className="info-note">
+              {session.short && session.durationSec === SHORT_LIMIT && '45 Minuten erreicht. '}
+              {setCount(session) === 0
+                ? 'Heute war ein kurzer Versuch. Morgen ist ein neuer Tag.'
+                : setCount(session) === 1
+                  ? 'Ein Satz geschafft. Auch der zählt. Gönn dir eine Pause.'
+                  : `${setCount(session)} Sätze geschafft. Die zählen. Gönn dir eine Pause.`}
+            </div>
+          )}
+          {!session.partial && session.short && session.durationSec === SHORT_LIMIT && (
             <div className="info-note">45 Minuten erreicht. Alle bestätigten Sätze sind gespeichert.</div>
           )}
           {(chapter > 0 || unlocked.length > 0) && (
             <div className="next-chapter">
               {chapter > 0 && <b>Kapitel {String(chapter).padStart(2, '0')} abgeschlossen</b>}
               {unlocked.map((r) => (
-                <b key={r.file}>{r.title} freigeschaltet</b>
+                <b key={r.file} className="new-art">
+                  <Img file={r.file} pos="center 20%" />
+                  {r.title} freigeschaltet
+                </b>
               ))}
               <small>{unlocked.length ? 'Wähle dein neues Titelbild unter Verlauf → Galerie.' : 'Dein Rückblick ist unter Verlauf → Zyklus bereit.'}</small>
             </div>
@@ -227,6 +250,12 @@ export function Finish() {
         <BackupChip />
       </div>
 
+      {zoom && (
+        <Sheet label="Abschlussbild" onClose={() => setZoom(false)}>
+          <SheetHead title={session.partial ? 'Zeit zum Durchatmen' : 'Geschafft!'} onClose={() => setZoom(false)} />
+          <Img file={art} pos="center" style={{ height: '65dvh', borderRadius: 22, backgroundSize: 'contain', backgroundColor: C.ink }} />
+        </Sheet>
+      )}
       <div className="bottom">
         <PrimaryButton onClick={() => void done()}>Fertig</PrimaryButton>
       </div>

@@ -4,11 +4,11 @@ import { Icon } from '../components/Icon';
 import { Img } from '../components/Img';
 import { ImageEditor } from '../components/ImageEditor';
 import { go } from '../state/router';
-import { isLeg } from '../lib/program';
+import { isLeg, workoutBlocks } from '../lib/program';
 import { gymSessions } from '../lib/gym';
 import { getState, savePlan, saveWorkout, useApp } from '../state/store';
 import { exById, uniqueId } from '../lib/planUtil';
-import { baseName, fmtKg, listName, fmtRest, parseKg, repRange } from '../lib/format';
+import { baseName, fmtKg, shortName, listName, fmtRest, parseKg, repRange } from '../lib/format';
 import { currentBaseKg } from '../lib/machine';
 import { jumpHint, roundKg } from '../lib/progression';
 import type { Exercise, Plan, PlanItem, Session, Workout } from '../types';
@@ -180,12 +180,35 @@ export function PlanList() {
 
 /* ---------- Einheit bearbeiten ---------- */
 
-function ItemCard({ it, i, w, plan, sessions, onChange, onMove, onRemove }: { it: PlanItem; i: number; w: Workout; plan: Plan; sessions: Session[]; onChange: (p: Partial<PlanItem>) => void; onMove: (d: number) => void; onRemove: () => void }) {
+// Beim Entfernen oder Verschieben nie unbemerkt einen neuen Partner zuordnen.
+function keepPairs(before: PlanItem[], after: PlanItem[]) {
+  return after.map((it, i) => (it.supersetWithNext && before[before.indexOf(it) + 1] !== after[i + 1] ? { ...it, supersetWithNext: false } : it));
+}
+
+function ItemCard({
+  it,
+  i,
+  w,
+  plan,
+  sessions,
+  onChange,
+  onMove,
+  onRemove,
+}: {
+  it: PlanItem;
+  i: number;
+  w: Workout;
+  plan: Plan;
+  sessions: Session[];
+  onChange: (p: Partial<PlanItem>) => void;
+  onMove: (d: number) => void;
+  onRemove: () => void;
+}) {
   const ex = exById(plan, it.exerciseId);
   const jump = jumpHint(it, ex, sessions);
-  const inGroup = (j:number) => !!w.items[j] && isLeg(ex.muscle) === isLeg(exById(plan,w.items[j].exerciseId).muscle);
-  const isLast = i === w.items.length - 1;
-  const restless = it.supersetWithNext && !isLast;
+  const inGroup = (j: number) => !!w.items[j] && isLeg(ex.muscle) === isLeg(exById(plan, w.items[j].exerciseId).muscle);
+  const second = w.items[i - 1]?.supersetWithNext;
+  const restless = it.supersetWithNext && i < w.items.length - 1;
   const step = ex.stepKg || 2.5;
   return (
     <div className="g" style={{ borderRadius: 24, padding: '12px 14px 4px', display: 'flex', flexDirection: 'column' }}>
@@ -201,10 +224,22 @@ function ItemCard({ it, i, w, plan, sessions, onChange, onMove, onRemove }: { it
             {ex.muscle ? ` · ${ex.muscle}` : ''}
           </span>
         </button>
-        <button className="cb" disabled={!inGroup(i-1)} onClick={() => onMove(-1)} aria-label="Nach vorne" style={{ width: 36, height: 36, border: 0, background: 'rgba(14,26,20,.06)' }}>
+        <button
+          className="cb"
+          disabled={!inGroup(i - (second ? 2 : 1))}
+          onClick={() => onMove(-1)}
+          aria-label="Nach vorne"
+          style={{ width: 36, height: 36, border: 0, background: 'rgba(14,26,20,.06)' }}
+        >
           <Icon name="up" size={16} sw={2.2} />
         </button>
-        <button className="cb" disabled={!inGroup(i+1)} onClick={() => onMove(1)} aria-label="Nach hinten" style={{ width: 36, height: 36, border: 0, background: 'rgba(14,26,20,.06)' }}>
+        <button
+          className="cb"
+          disabled={!inGroup(i + (restless ? 2 : 1))}
+          onClick={() => onMove(1)}
+          aria-label="Nach hinten"
+          style={{ width: 36, height: 36, border: 0, background: 'rgba(14,26,20,.06)' }}
+        >
           <Icon name="down" size={16} sw={2.2} />
         </button>
         <button className="cb" onClick={onRemove} aria-label="Aus der Einheit entfernen" style={{ width: 36, height: 36, border: 0, background: C.downBg, color: C.down }}>
@@ -245,7 +280,18 @@ function ItemCard({ it, i, w, plan, sessions, onChange, onMove, onRemove }: { it
         onDec={() => onChange({ startKg: it.startKg == null ? null : roundKg(Math.max(0, it.startKg - step)) || (ex.bodyweight ? null : 0) })}
         onInc={() => onChange({ startKg: roundKg((it.startKg ?? 0) + step) })}
       />
-      {inGroup(i+1) && <Toggle label="Supersatz mit nächster" hint="im Wechsel, Pause danach" on={it.supersetWithNext} onChange={(v) => onChange({ supersetWithNext: v })} />}
+      {second ? (
+        <div className="info-note">Supersatz mit {shortName(exById(plan, w.items[i - 1].exerciseId))} · 2. Übung</div>
+      ) : (
+        inGroup(i + 1) && (
+          <Toggle
+            label="Supersatz"
+            hint={`Mit ${shortName(exById(plan, w.items[i + 1].exerciseId))} · Pause nach beiden`}
+            on={it.supersetWithNext}
+            onChange={(v) => onChange({ supersetWithNext: v })}
+          />
+        )
+      )}
       <Toggle label="Optional" hint="darf ohne Nachfrage wegfallen" on={it.optional} onChange={(v) => onChange({ optional: v })} />
     </div>
   );
@@ -296,13 +342,15 @@ export function WorkoutEdit({ id }: { id: string }) {
   if (!w) return <Redirect to="plan" />;
 
   const save = (patch: Partial<Workout>) => void saveWorkout({ ...w, ...patch });
-  const setItem = (i: number, p: Partial<PlanItem>) => save({ items: w.items.map((x, j) => (j === i ? { ...x, ...p } : x)) });
+  const setItem = (i: number, p: Partial<PlanItem>) =>
+    save({ items: w.items.map((x, j) => (j === i ? { ...x, ...p } : p.supersetWithNext && Math.abs(j - i) === 1 ? { ...x, supersetWithNext: false } : x)) });
   const moveItem = (i: number, d: number) => {
-    const items = [...w.items];
-    const j = i + d;
-    if (j < 0 || j >= items.length) return;
-    [items[i], items[j]] = [items[j], items[i]];
-    save({ items });
+    const blocks = workoutBlocks(w.items);
+    const from = blocks.findIndex((block) => block.includes(w.items[i]));
+    const to = from + d;
+    if (from < 0 || !blocks[to]) return;
+    [blocks[from], blocks[to]] = [blocks[to], blocks[from]];
+    save({ items: blocks.flat() });
   };
   const ci = plan.cycle.indexOf(w.id);
   const setCycle = (cycle: string[], patch: Partial<Workout> = {}) => {
@@ -390,7 +438,14 @@ export function WorkoutEdit({ id }: { id: string }) {
               sessions={sessions}
               onChange={(p) => setItem(i, p)}
               onMove={(d) => moveItem(i, d)}
-              onRemove={() => save({ items: w.items.filter((_, j) => j !== i) })}
+              onRemove={() =>
+                save({
+                  items: keepPairs(
+                    w.items,
+                    w.items.filter((_, j) => j !== i),
+                  ),
+                })
+              }
             />
           ))}
           <button className="btn2 a" onClick={() => setPicker(true)} style={{ background: 'rgba(14,26,20,.06)', justifyContent: 'center', height: 52, borderRadius: 20 }}>

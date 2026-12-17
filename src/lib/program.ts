@@ -39,7 +39,7 @@ export function muscleBalance(plan: Plan, sessions: Session[]) {
   return [...totals.values()];
 }
 
-function blocks(items: PlanItem[]) {
+export function workoutBlocks(items: PlanItem[]) {
   const result: PlanItem[][] = [];
   for (let i = 0; i < items.length; i++) {
     const it = items[i];
@@ -51,7 +51,7 @@ function blocks(items: PlanItem[]) {
 /** Zeit bis zum letzten Satz. 45 Sekunden pro Satz, 90 Sekunden je Stationswechsel.
  * Ein Paar wird abwechselnd trainiert. Auch ungleiche Satzzahlen berücksichtigen. */
 export function durationSeconds(items: PlanItem[], rest: number, light = false) {
-  const groups = blocks(items);
+  const groups = workoutBlocks(items);
   let seconds = Math.max(0, groups.length - 1) * 90;
   const count = (it: PlanItem) => (light ? deloadSets(it.sets) : it.sets);
   groups.forEach(([a, b], i) => {
@@ -68,7 +68,7 @@ export function durationSeconds(items: PlanItem[], rest: number, light = false) 
 /** Der vollständige Plan bleibt unangetastet. Zusatzblöcke nach den letzten Trainingstagen rotieren. */
 export function shortWorkout(w: Workout, plan: Plan, sessions: Session[], rest: number, light = false): Workout {
   const sorted = legsLast(w, plan.exercises);
-  const groups = blocks(sorted.items);
+  const groups = workoutBlocks(sorted.items);
   const recent = sortSessionsDesc(sessions)
     .filter((s) => s.entries.some((e) => e.sets.length))
     .slice(0, Math.max(1, plan.cycle.length));

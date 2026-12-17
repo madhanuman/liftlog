@@ -31,6 +31,8 @@ test('Einrichtung, Training mit Pause, Abschluss, Verlauf', async ({ page }) => 
   await page.getByRole('button', { name: 'Training beenden' }).click();
   await page.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(page).toHaveURL(/#\/abschluss/);
+  await expect(page.locator('.finish-early')).toBeVisible();
+  await expect(page.getByText(/Sätze geschafft/)).toBeVisible();
   await page.getByRole('button', { name: /Fertig/ }).click();
 
   // Home zeigt die Einheit unter «Zuletzt», Verlauf und Einstellungen öffnen
@@ -126,14 +128,42 @@ test('Gym anlegen, Gerät einstellen und nach Neustart zurückwechseln', async (
 test('kurzes Training bis zum Beinsatz, Abschluss und Verlauf', async ({ page }) => {
   await startFresh(page);
   await page.getByRole('button', { name: 'Ganzkörper A', exact: true }).click();
+  const group = page.getByRole('group', { name: 'Supersatz' });
+  await page.locator('.plan-preview').click();
+  await expect(group).toHaveCount(2);
+  await expect(group.last()).toContainText('Bayesian Curl');
+  await expect(group.last()).toContainText('Pushdown');
+  await page.getByRole('button', { name: 'Schliessen' }).click();
   await page.getByRole('button', { name: 'Verkürzt' }).click();
+  await page.locator('.plan-preview').click();
+  await expect(group).toHaveCount(1);
+  const names = await group.locator('.preview-member b').allTextContents();
+  expect(names).toHaveLength(2);
+  await page.getByRole('button', { name: 'Schliessen' }).click();
   await page.getByRole('button', { name: 'Training starten' }).click();
   for (const [index, n] of [1, 2, 1, 2, 1, 1, 2, 2, 1].entries()) {
+    if (index >= 4 && index <= 7) {
+      if (index === 5) await page.reload();
+      await expect(page.locator('.pair-caption')).toContainText('Runde ' + (index < 6 ? 1 : 2) + ' von 2');
+      await expect(page.locator('.pair-member strong')).toHaveText(names);
+      await expect(page.locator('.pair-member[aria-current="step"] strong')).toHaveText(names[index % 2]);
+    }
     if (index === 8) await expect(page.getByRole('heading', { name: /Beinpresse/ })).toBeVisible();
     await page.getByRole('button', { name: 'Satz ' + n + ' erledigt' }).click();
+    if (index === 1) await expect(page.locator('.moment-label')).toContainText('geschafft');
+    if (index === 5) {
+      await expect(page.locator('.pair-caption')).toContainText('Runde 2 von 2');
+      await expect(page.locator('.pair-member strong')).toHaveText(names);
+      await expect(page.locator('.moment-label')).toHaveCount(0);
+    }
+    if (index === 7) await expect(page.locator('.moment-label')).toHaveText('Supersatz geschafft');
     if ([0, 1, 2, 3, 5, 7].includes(index)) await page.getByRole('button', { name: 'Pause überspringen' }).click();
   }
   await expect(page.getByRole('heading', { name: 'Ganzkörper A erledigt' })).toBeVisible();
+  await expect(page.locator('.finish-full')).toBeVisible();
+  await page.getByRole('button', { name: 'Abschlussbild vergrössern' }).click();
+  await expect(page.getByText('Geschafft!', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Schliessen' }).click();
   await expect(page.getByText('Im Plan speichern')).toHaveCount(0);
   await page.getByRole('button', { name: 'Fertig' }).click();
   await page.getByRole('button', { name: 'Verlauf' }).click();

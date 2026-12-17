@@ -3,21 +3,24 @@ import { DndContext, KeyboardSensor, PointerSensor, TouchSensor, closestCenter, 
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { Icon } from '../components/Icon';
+import { Superset } from '../components/Superset';
 import { Img } from '../components/Img';
 import { Redirect, useNow } from '../components/ui';
 import { go } from '../state/router';
 import { reorderActive, useApp } from '../state/store';
-import { isFixed, type ActiveItem } from '../lib/active';
+import { currentPair, openBlocks, isFixed, type ActiveItem } from '../lib/active';
 import { isLeg } from '../lib/program';
 import { exById } from '../lib/planUtil';
 import { baseName, fmtClock, fmtKg, repRange } from '../lib/format';
 import type { Plan } from '../types';
 import { C } from '../theme';
 
-function SortRow({ it, n, on, plan, onPick }: { it: ActiveItem; n: number; on: boolean; plan: Plan; onPick: () => void }) {
+function SortRow({ it, partner, n, on, plan, onPick }: { it: ActiveItem; partner?: ActiveItem; n: number; on: boolean; plan: Plan; onPick: () => void }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: it.key });
   const ex = exById(plan, it.exerciseId);
   const kg = it.targets[0]?.kg;
+  const second = partner ? exById(plan, partner.exerciseId) : null;
+  const label = second ? `${baseName(ex)} + ${baseName(second)}` : baseName(ex);
   return (
     <div
       ref={setNodeRef}
@@ -42,18 +45,24 @@ function SortRow({ it, n, on, plan, onPick }: { it: ActiveItem; n: number; on: b
       </span>
       <Img file={ex.image} focus={ex.focus} style={{ width: 48, height: 48, borderRadius: 999, flexShrink: 0 }} />
       <span style={{ display: 'flex', flexDirection: 'column', gap: 2, flexGrow: 1, minWidth: 0 }}>
-        <span style={{ fontSize: 15, fontWeight: 700 }}>{baseName(ex)}</span>
-        <span style={{ fontSize: 13, fontWeight: 500, color: C.text2 }}>
-          {it.sets} × {repRange(it)}
-          {kg ? ` · ${fmtKg(kg)} kg` : ''}
-          {it.logged.length ? ` · ${it.logged.length} erledigt` : ''}
-        </span>
+        <span style={{ fontSize: 15, fontWeight: 700, overflowWrap: 'anywhere' }}>{label}</span>
+        {partner ? (
+          <span style={{ fontSize: 13, fontWeight: 700, color: C.text2 }}>
+            Supersatz · {it.sets} + {partner.sets} Sätze
+          </span>
+        ) : (
+          <span style={{ fontSize: 13, fontWeight: 500, color: C.text2 }}>
+            {it.sets} × {repRange(it)}
+            {kg ? ` · ${fmtKg(kg)} kg` : ''}
+            {it.logged.length ? ` · ${it.logged.length} erledigt` : ''}
+          </span>
+        )}
       </span>
       <span
         ref={setActivatorNodeRef}
         {...attributes}
         {...listeners}
-        aria-label={`${baseName(ex)} verschieben`}
+        aria-label={`${label} verschieben`}
         onClick={(e) => e.stopPropagation()}
         style={{ touchAction: 'none', padding: 10, margin: -10, display: 'flex', cursor: 'grab' }}
       >
@@ -67,7 +76,8 @@ export function Order() {
   const { active, plan } = useApp();
   const now = useNow(1000);
   const fixed = useMemo(() => (active ? active.items.filter((x) => isFixed(active, x)) : []), [active]);
-  const [order, setOrder] = useState<string[]>(() => (active ? active.items.filter((x) => !isFixed(active, x)).map((x) => x.key) : []));
+  const groups = useMemo(() => new Map((active ? openBlocks(active) : []).map((block) => [block[0].key, block])), [active]);
+  const [order, setOrder] = useState<string[]>(() => [...groups.keys()]);
   const [sel, setSel] = useState<string | null>(null);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
@@ -76,6 +86,7 @@ export function Order() {
   );
 
   if (!active) return <Redirect to="" />;
+  const pair = currentPair(active);
   const byKey = new Map(active.items.map((x) => [x.key, x]));
   const open = order.map((k) => byKey.get(k)).filter((x): x is ActiveItem => !!x);
 
@@ -101,7 +112,7 @@ export function Order() {
   };
 
   const apply = async () => {
-    await reorderActive(order);
+    await reorderActive(order.flatMap((k) => groups.get(k)?.map((x) => x.key) ?? []));
     go('training', true);
   };
 
@@ -119,11 +130,13 @@ export function Order() {
 
         <h1 style={{ margin: '22px 0 6px', fontSize: 30, lineHeight: 1.12, fontWeight: 700, letterSpacing: -1 }}>Reihenfolge</h1>
         <p style={{ margin: '0 0 18px', fontSize: 14, fontWeight: 500, color: C.text2, lineHeight: 1.45 }}>
-          Tippe eine Übung an und schieb sie nach vorne oder hinten. Erledigtes bleibt, wo es ist. Beine bleiben am Schluss.
+          Verschiebe eine Übung oder einen ganzen Supersatz. Erledigtes bleibt, wo es ist. Beine bleiben am Schluss.
         </p>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {fixed.map((it) => {
+            if (pair?.members[0].key === it.key) return <Superset key={it.key} active={active} plan={plan} />;
+            if (pair?.members[1].key === it.key) return null;
             const ex = exById(plan, it.exerciseId);
             if (it.key === active.current) {
               return (
@@ -165,7 +178,15 @@ export function Order() {
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
             <SortableContext items={order} strategy={verticalListSortingStrategy}>
               {open.map((it, i) => (
-                <SortRow key={it.key} it={it} n={fixed.length + i + 1} on={sel === it.key} plan={plan} onPick={() => setSel(sel === it.key ? null : it.key)} />
+                <SortRow
+                  key={it.key}
+                  it={it}
+                  partner={groups.get(it.key)?.[1]}
+                  n={fixed.length - (pair ? 1 : 0) + i + 1}
+                  on={sel === it.key}
+                  plan={plan}
+                  onPick={() => setSel(sel === it.key ? null : it.key)}
+                />
               ))}
             </SortableContext>
           </DndContext>

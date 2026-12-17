@@ -1,10 +1,11 @@
 import { useEffect } from 'react';
 import { useNow } from '../components/ui';
 import { Icon, PauseIcon, PlayIcon } from '../components/Icon';
+import { Superset } from '../components/Superset';
 import { Img } from '../components/Img';
 import { go } from '../state/router';
 import { restAdjust, restEnd, restToggle, updateSettings, useApp } from '../state/store';
-import { currentIndex, currentItem, restLeftMs, shortLeft } from '../lib/active';
+import { currentIndex, currentItem, currentPair, restLeftMs, shortLeft } from '../lib/active';
 import { exById } from '../lib/planUtil';
 import { fmtClock, fmtKg, fmtRest, fmtTime, fmtTimer, shortName } from '../lib/format';
 import { unlockAudio } from '../lib/sound';
@@ -21,7 +22,9 @@ export function Pause() {
   if (!active?.rest) return <div className="screen plain" />;
   const it = currentItem(active);
   const idx = currentIndex(active);
-  const left = Math.min(shortLeft(active,now), restLeftMs(active.rest, now)) / 1000;
+  const pair = currentPair(active);
+  const moment = active.moment;
+  const left = Math.min(shortLeft(active, now), restLeftMs(active.rest, now)) / 1000;
   const paused = active.rest.pausedLeftMs != null;
   const progress = Math.min(100, Math.max(0, (1 - left / active.rest.durationSec) * 100));
   const ex = it ? exById(plan, it.exerciseId) : null;
@@ -35,12 +38,26 @@ export function Pause() {
   const sameAsBefore = it ? it.logged.length > 0 : false;
 
   return (
-    <div className="screen plain">
-      <Img file={ex?.image} focus={ex?.focus} pos="center 18%" as="div" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 'calc(100% - 374px)' }}>
-        <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 160, background: `linear-gradient(180deg, rgba(244,241,231,0) 0%, ${C.bg} 100%)` }} />
+    <div className="screen plain rest-screen">
+      <Img file={moment?.file ?? ex?.image} focus={moment ? null : ex?.focus} pos={moment ? 'center 30%' : 'center 8%'} as="div" className="rest-art">
+        <div
+          style={{
+            position: 'absolute',
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: '32%',
+            background: `linear-gradient(180deg, rgba(244,241,231,0) 0%, ${C.bg} 100%)`,
+          }}
+        />
+        {moment && (
+          <span className="moment-label" role="status">
+            {moment.pair ? 'Supersatz' : shortName(exById(plan, moment.exerciseId))} geschafft
+          </span>
+        )}
       </Img>
 
-      <div style={{ position: 'absolute', left: 20, right: 20, top: 'var(--top)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+      <div className="rest-header between">
         <button className="cb g a" aria-label="Zurück zum Training" onClick={() => go('training', true)}>
           <Icon name="back" />
         </button>
@@ -60,35 +77,55 @@ export function Pause() {
         </button>
       </div>
 
-      <div style={{ position: 'absolute', left: 20, right: 20, bottom: 'calc(var(--bottom) + 355px)', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
-        {[0, 1, 2, 3].map((i) => {
-          const t = thumbs[i];
-          if (!t) return <div key={i} style={{ width: 72 }} />;
-          const e = exById(plan, t.exerciseId);
-          return i === 0 ? (
-            <div key={t.key} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, width: 72 }}>
-              <span style={{ width: 64, height: 64, borderRadius: 999, padding: 3, boxSizing: 'border-box', border: `3px solid ${C.ink}`, background: C.bg, display: 'block' }}>
-                <Img file={e.image} focus={e.focus} style={{ width: '100%', height: '100%', borderRadius: 999 }} />
-              </span>
-              <span style={{ fontSize: 12, fontWeight: 700, textAlign: 'center', lineHeight: 1.25, height: 30 }}>{shortName(e)}</span>
-            </div>
-          ) : (
-            <div key={t.key} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, width: 72 }}>
-              <Img file={e.image} focus={e.focus} style={{ width: 52, height: 52, borderRadius: 999, border: `3px solid ${C.bg}` }} />
-              <span style={{ fontSize: 12, fontWeight: 600, color: C.ink2, textAlign: 'center', lineHeight: 1.25, height: 30 }}>{shortName(e)}</span>
-            </div>
-          );
-        })}
+      <div className="rest-next">
+        {pair ? (
+          <Superset active={active} plan={plan} pause />
+        ) : (
+          [0, 1, 2, 3].map((i) => {
+            const t = thumbs[i];
+            if (!t) return <div key={i} style={{ width: 72 }} />;
+            const e = exById(plan, t.exerciseId);
+            return i === 0 ? (
+              <div key={t.key} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, width: 72 }}>
+                <span
+                  style={{
+                    width: 64,
+                    height: 64,
+                    borderRadius: 999,
+                    padding: 3,
+                    boxSizing: 'border-box',
+                    border: `3px solid ${C.ink}`,
+                    background: C.bg,
+                    display: 'block',
+                  }}
+                >
+                  <Img file={e.image} focus={e.focus} style={{ width: '100%', height: '100%', borderRadius: 999 }} />
+                </span>
+                <span style={{ fontSize: 12, fontWeight: 700, textAlign: 'center', lineHeight: 1.25, height: 30 }}>{shortName(e)}</span>
+              </div>
+            ) : (
+              <div key={t.key} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, width: 72 }}>
+                <Img file={e.image} focus={e.focus} style={{ width: 52, height: 52, borderRadius: 999, border: `3px solid ${C.bg}` }} />
+                <span style={{ fontSize: 12, fontWeight: 600, color: C.ink2, textAlign: 'center', lineHeight: 1.25, height: 30 }}>{shortName(e)}</span>
+              </div>
+            );
+          })
+        )}
       </div>
 
-      <div style={{ position: 'absolute', left: 20, right: 20, bottom: 'calc(var(--bottom) + 121px)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, textAlign: 'center' }}>
+      <div className="rest-count">
         <span style={{ fontSize: 13, fontWeight: 600, color: C.text2 }}>
-          {sameAsBefore || !ex ? `Pause · als Nächstes Satz ${setNo} von ${it?.sets ?? 1}` : `Pause · als Nächstes ${shortName(ex)}`}
+          {(sameAsBefore && !pair) || !ex ? `Pause · als Nächstes Satz ${setNo} von ${it?.sets ?? 1}` : `Pause · als Nächstes ${shortName(ex)}`}
         </span>
         <span style={{ fontSize: 20, fontWeight: 700, letterSpacing: -0.4 }}>
           {target ? (kg ? `${fmtKg(kg)} kg × ${target.reps}` : `${target.reps} Wdh.`) : ''}
         </span>
-        <span className="dot" style={{ fontSize: 104, marginTop: 2, letterSpacing: 0 }} role="timer" aria-label={`Noch ${Math.floor(left / 60)} Minuten ${Math.ceil(left % 60)} Sekunden`}>
+        <span
+          className="dot"
+          style={{ fontSize: 'clamp(72px, 12dvh, 104px)', marginTop: 2, letterSpacing: 0 }}
+          role="timer"
+          aria-label={`Noch ${Math.floor(left / 60)} Minuten ${Math.ceil(left % 60)} Sekunden`}
+        >
           {fmtTimer(left)}
         </span>
         <div style={{ width: 220, height: 6, borderRadius: 99, background: 'rgba(14,26,20,.1)', marginTop: 10, overflow: 'hidden' }}>
@@ -98,8 +135,13 @@ export function Pause() {
         <span style={{ fontSize: 12, fontWeight: 500, color: C.text3 }}>von {fmtRest(active.rest.durationSec)}{active.short && ` · noch ${fmtTimer(shortLeft(active,now)/1000)} bis zum Limit`}</span>
       </div>
 
-      <div style={{ position: 'absolute', left: 20, right: 20, bottom: 'var(--bottom)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
-        <button className="cb g a" aria-label="15 Sekunden weniger" onClick={() => void restAdjust(-15)} style={{ width: 56, height: 56, fontSize: 14, fontWeight: 700 }}>
+      <div className="rest-buttons">
+        <button
+          className="cb g a"
+          aria-label="15 Sekunden weniger"
+          onClick={() => void restAdjust(-15)}
+          style={{ width: 56, height: 56, fontSize: 14, fontWeight: 700 }}
+        >
           −15
         </button>
         <button

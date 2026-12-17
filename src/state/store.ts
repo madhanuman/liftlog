@@ -5,8 +5,9 @@ import { kv, sessionsDb } from '../data/db';
 import { seedPlanData, seedSessions } from '../data/seed';
 import { gymFor, gymPlan, gymSessions } from '../lib/gym';
 import { isLeg, legsLast, shortWorkout } from '../lib/program';
+import { MOMENT_IMAGES, exerciseMoment } from '../lib/moments';
 import { ART } from '../lib/story';
-import { migratePlan } from '../lib/catalog';
+import { migratePlan, MUSCLE_IMAGES } from '../lib/catalog';
 import { backup, type BackupStatus } from '../data/backup';
 import { prefetchImages, refreshChangedImages, setImageRepo } from '../data/images';
 import { buildBackup, mergeBackups } from '../lib/backupFormat';
@@ -136,7 +137,7 @@ async function touch(backupDelay = 10_000): Promise<void> {
 }
 
 export function allImages(plan: Plan): (string | null)[] {
-  return [...ART, plan.finishImage, ...plan.workouts.map((w) => w.image), ...plan.exercises.map((e) => e.image)];
+  return [...ART, ...MOMENT_IMAGES, ...MUSCLE_IMAGES.values(), plan.finishImage, ...plan.workouts.map((w) => w.image), ...plan.exercises.map((e) => e.image)];
 }
 
 export async function init(): Promise<void> {
@@ -307,7 +308,8 @@ export async function logSet(set: SetLog): Promise<LogOutcome> {
     return 'finished';
   }
   const rest = r.restSec > 0 && state.settings.autoRest ? startRest(now, Math.min(r.restSec, shortLeft(a, now) / 1000)) : null;
-  await setActive({ ...r.session, rest });
+  const moment = exerciseMoment(a, r.session, now);
+  await setActive({ ...r.session, rest, moment, momentIndex: (a.momentIndex ?? a.startedAt) + (moment ? 1 : 0) });
   return rest ? 'rest' : 'next';
 }
 
@@ -318,7 +320,7 @@ export async function editSet(key: string, index: number, set: SetLog): Promise<
 export async function skipCurrent(key: string): Promise<boolean> {
   if (!state.active) return true;
   const r = skipItem(state.active, key);
-  await setActive(r.session);
+  await setActive({ ...r.session, moment: undefined });
   if (r.finished) {
     await finishWorkout();
     return true;
@@ -366,7 +368,7 @@ export async function restToggle(): Promise<void> {
 
 export async function restEnd(): Promise<void> {
   const a = state.active;
-  if (a?.rest) await setActive({ ...a, restMs: elapsedRest(a, Date.now()), rest: null });
+  if (a?.rest) await setActive({ ...a, restMs: elapsedRest(a, Date.now()), rest: null, moment: undefined });
 }
 
 // Timer, letzte Eingabe und Wiederaufnahme können im selben Moment den Abschluss auslösen.

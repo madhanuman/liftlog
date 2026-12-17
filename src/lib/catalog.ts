@@ -9,8 +9,33 @@ import type { Exercise, Plan, PlanItem, Workout } from '../types';
  * v8: passendere Bilder für KH-Reverse-Fly und KH-Overhead, v9: eigene Bilder für weitere Übungen,
  * v10: Klimmzüge statt einarmigem Latzug in B, doppeltes «Rudern an der Maschine» entfernt,
  * v11: Beinübungen ans Ende, auch bei eigenen Einheiten.
+ * v12: eigene Motive für neun Übungsvarianten.
  */
-export const CATALOG_VERSION = 11;
+export const CATALOG_VERSION = 12;
+
+export const MUSCLE_IMAGES = new Map([
+  ['Brust', 'm_brust.webp'],
+  ['Rücken', 'm_ruecken.webp'],
+  ['Vordere Schulter', 'm_schulter-vorne.webp'],
+  ['Seitliche Schulter', '25_seitheben.webp'],
+  ['Hintere Schulter', 'm_schulter-hinten.webp'],
+  ['Bizeps', 'm_bizeps.webp'],
+  ['Trizeps', 'm_trizeps.webp'],
+  ['Quadrizeps', 'm_quadrizeps.webp'],
+  ['Hamstrings', 'm_hamstrings.webp'],
+]);
+
+const IMAGES_V12: Readonly<Record<string, { from: string; to: string }>> = {
+  'latzug-breit': { from: 'm_ruecken.webp', to: '40_latzug-breit.webp' },
+  'kh-schulterdruecken': { from: 'm_schulter-vorne.webp', to: '41_kh-schulterdruecken.webp' },
+  'kabel-reverse-fly': { from: 'm_schulter-hinten.webp', to: '42_kabel-reverse-fly.webp' },
+  'hammer-curl': { from: 'm_bizeps.webp', to: '43_hammer-curl.webp' },
+  'pushdown-stange': { from: 'm_trizeps.webp', to: '44_pushdown-stange.webp' },
+  'skull-crusher': { from: 'm_trizeps.webp', to: '45_skull-crusher.webp' },
+  'kabel-kickback': { from: 'm_trizeps.webp', to: '46_kabel-kickback.webp' },
+  'liegender-beinbeuger': { from: 'm_hamstrings.webp', to: '47_liegender-beinbeuger.webp' },
+  'goblet-kniebeuge': { from: 'm_quadrizeps.webp', to: '48_goblet-kniebeuge.webp' },
+};
 
 const ex = (id: string, name: string, short: string, muscle: string, image: string, stepKg: number, bodyweight = false): Exercise => ({
   id,
@@ -245,7 +270,13 @@ export function migratePlan(plan: Plan): { plan: Plan; changed: boolean } {
     workouts = [...workouts.slice(0, after + 1), structuredClone(HANTELN), ...workouts.slice(after + 1)];
   }
   if (from < 10) ({ exercises, workouts } = v10(exercises, workouts));
-  workouts = workouts.map(w => legsLast(w, exercises));
+  if (from < 12) {
+    exercises = exercises.map((e) => {
+      const change = IMAGES_V12[e.id];
+      return !e.custom && change && e.image === change.from ? { ...e, image: change.to, focus: undefined } : e;
+    });
+  }
+  workouts = workouts.map((w) => legsLast(w, exercises));
   return { plan: { ...plan, exercises, workouts, cycle, catalog: CATALOG_VERSION }, changed: true };
 }
 

@@ -14,6 +14,8 @@ Auf Home die Einheit und **Komplett** oder **Verkürzt** wählen. Die Vorschau z
 
 - **Komplett** behält alle Übungen und Sätze. Beinübungen kommen bei jedem Training zuletzt.
 - **Verkürzt** plant rund 30 Minuten. Nach 45 Minuten inklusive Pausen speichert die App die bestätigten Sätze. War die App im Hintergrund angehalten, holt sie den Abschluss beim Öffnen nach. Ohne bestätigten Satz entfällt der Eintrag. Die Kürzung gilt nur für die aktuelle Einheit.
+- **Supersätze** erscheinen als Paar. Die markierte Übung ist jetzt dran. Nach dem ersten Satz der ersten Übung folgt direkt die zweite Übung, danach startet die Pause. Tippe auf ein Bild, um es zu vergrössern. Beide Übungen lassen sich gemeinsam verschieben.
+- **Abschlussbilder** wechseln nach erledigten Übungen, abgeschlossenen Supersätzen und am Trainingsende. Eine vollständig absolvierte Kurzversion zählt als Erfolg. Bleiben Pflichtsätze offen, erscheint ein ruhigeres Motiv. Tippe auf das Abschlussbild, um es ganz anzusehen.
 - [Kurztraining vorwählen](https://madhanuman.github.io/liftlog/#/kurz) eignet sich für ein Lesezeichen oder einen NFC-Tag. Der Timer startet erst mit «Start».
 - Unter **Verlauf → Kraft** liegen Rekorde und Trends. **Zyklus** zeigt die abgeschlossenen Kapitel und direkten Sätze im Vergleich zum eigenen Plan. Unter **Galerie** lassen sich freigespielte Titelbilder auswählen.
 - Unter **Einstellungen → Trainingsort** lassen sich Gyms mit eigenen Gewichtsschritten, Grundgewichten und Seilzugübersetzungen hinterlegen. Bisherige Einheiten gehören zum Stammgym.

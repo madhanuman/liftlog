@@ -2,21 +2,22 @@ import { useEffect, useMemo, useState } from 'react';
 import { useGym } from '../state/useGym';
 import { EditableNumber, Sheet, SheetHead, useConfirm, useNow } from '../components/ui';
 import { Icon } from '../components/Icon';
+import { Superset } from '../components/Superset';
 import { Img } from '../components/Img';
 import { go } from '../state/router';
 import { discardWorkout, editSet, finishWorkout, logSet, skipCurrent } from '../state/store';
-import { currentIndex, currentItem, pairedWithNext, pairedWithPrev, restLeftMs, shortLeft, remainingTime } from '../lib/active';
+import { currentIndex, currentItem, currentPair, restLeftMs, shortLeft, remainingTime } from '../lib/active';
 import { liveGoal, lastPerformance, recommendFor, roundKg } from '../lib/progression';
 import { exById } from '../lib/planUtil';
 import { currentBaseKg } from '../lib/machine';
 import { fmtClock, fmtTime, fmtKg, fmtTimer, parseKg, recommendationText, repRange, shortName, splitName } from '../lib/format';
 import { unlockAudio } from '../lib/sound';
-import type { SetLog } from '../types';
+import type { Exercise, SetLog } from '../types';
 import { C } from '../theme';
 
 export function Training() {
   const { active, plan, history: sessions, settings, gym } = useGym();
-  const [zoom, setZoom] = useState(false);
+  const [zoom, setZoom] = useState<Exercise | null>(null);
   const now = useNow(1000);
   const [confirmNode, ask] = useConfirm();
   const [editIdx, setEditIdx] = useState<number | null>(null);
@@ -59,8 +60,7 @@ export function Training() {
 
   const idx = currentIndex(active);
   const { base, detail } = splitName(ex.name);
-  const superset = pairedWithNext(active.items, idx) || pairedWithPrev(active.items, idx);
-  const partner = pairedWithNext(active.items, idx) ? active.items[idx + 1] : pairedWithPrev(active.items, idx) ? active.items[idx - 1] : null;
+  const pair = currentPair(active);
   const planItem = {
     exerciseId: it.exerciseId,
     sets: it.sets,
@@ -155,7 +155,12 @@ export function Training() {
           <button className="cb g a" aria-label="Zurück" onClick={() => go('', true)}>
             <Icon name="back" />
           </button>
-          {active.rest ? (
+          {active.moment && !active.rest && now - active.moment.at < 5000 ? (
+            <span className="quick-moment" role="status">
+              <Img file={active.moment.file} pos="center 25%" />
+              {active.moment.pair ? 'Supersatz' : 'Übung'} geschafft
+            </span>
+          ) : active.rest ? (
             <button className="chip g a" onClick={() => go('pause')} style={{ height: 44, boxSizing: 'border-box', padding: '0 16px', fontSize: 14 }}>
               <Icon name="timer" size={16} />
               Pause · {fmtTimer(restLeft / 1000)}
@@ -193,19 +198,27 @@ export function Training() {
             </span>
           </div>
         </div>
-        <div className="exercise-head">
-          <button className="a" aria-label="Übungsbild vergrössern" onClick={() => setZoom(true)}>
-            <Img file={ex.image} focus={ex.focus} pos="center 22%" style={{ width: 78, height: 94, borderRadius: 21 }} />
-          </button>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <h1>{base}</h1>
-            <span>
-              {detail && detail + ' · '}
-              {it.sets} × {repRange(it)}
-              {it.optional && ' · optional'}
-            </span>
-            {superset && partner && <span>Supersatz mit {shortName(exById(plan, partner.exerciseId))}</span>}
-          </div>
+        <div className={pair ? 'duo-head' : 'exercise-head'}>
+          {pair ? (
+            <>
+              <h1 className="sr">{base}</h1>
+              <Superset active={active} plan={plan} onZoom={setZoom} />
+            </>
+          ) : (
+            <>
+              <button className="a" aria-label="Übungsbild vergrössern" onClick={() => setZoom(ex)}>
+                <Img file={ex.image} focus={ex.focus} pos="center 22%" style={{ width: 78, height: 94, borderRadius: 21 }} />
+              </button>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <h1>{base}</h1>
+                <span>
+                  {detail && detail + ' · '}
+                  {it.sets} × {repRange(it)}
+                  {it.optional && ' · optional'}
+                </span>
+              </div>
+            </>
+          )}
           <div style={{ display: 'grid', gap: 6 }}>
             <button className="cb a" aria-label="Übung ersetzen" onClick={() => go('ersetzen')}>
               <Icon name="swap" size={18} />
@@ -418,9 +431,9 @@ export function Training() {
         </div>
       </div>
       {zoom && (
-        <Sheet label="Übungsbild" onClose={() => setZoom(false)}>
-          <SheetHead title={base} onClose={() => setZoom(false)} />
-          <Img file={ex.image} pos="center" style={{ height: '65dvh', borderRadius: 22, backgroundSize: 'contain', backgroundColor: C.ink }} />
+        <Sheet label="Übungsbild" onClose={() => setZoom(null)}>
+          <SheetHead title={zoom.name} onClose={() => setZoom(null)} />
+          <Img file={zoom.image} pos="center" style={{ height: '65dvh', borderRadius: 22, backgroundSize: 'contain', backgroundColor: C.ink }} />
         </Sheet>
       )}
 

@@ -3,6 +3,7 @@ import { getToken } from '../data/backup';
 import { useGym } from '../state/useGym';
 import { updateSettings } from '../state/store';
 import { go } from '../state/router';
+import { MUSCLE_IMAGES } from '../lib/catalog';
 import { Img } from '../components/Img';
 import { Icon } from '../components/Icon';
 import { chapters, milestones } from '../lib/story';
@@ -135,11 +136,11 @@ export function Journey() {
       </p>
       <div className="g muscles">
         {balance.map((row) => {
-          const ex = plan.exercises.find((e) => e.muscle === row.muscle && e.image);
+          const image = MUSCLE_IMAGES.get(row.muscle) ?? plan.exercises.find((e) => e.muscle === row.muscle && e.image)?.image;
           return (
             <div className="between" key={row.muscle}>
               <div className="ring" style={{ background: `conic-gradient(#7db32a ${Math.min(100, (row.done / row.target) * 100)}%, #dce4dc 0)` }}>
-                <Img file={ex?.image} pos="center 20%" />
+                <Img file={image} pos="center 20%" />
               </div>
               <b>{row.muscle}</b>
               <span>

@@ -2,11 +2,12 @@ import { useGym } from '../state/useGym';
 import { challengeReps } from '../lib/records';
 import { currentBaseKg, withTotals } from '../lib/machine';
 import { milestones } from '../lib/story';
-import { shortWorkout } from '../lib/program';
+import { shortWorkout, workoutBlocks } from '../lib/program';
 import { deloadSets, recommendFor } from '../lib/progression';
 import { useMemo, useState } from 'react';
 import { BackupChip, Nav, Seg, Sheet, SheetHead, useConfirm, useNow } from '../components/ui';
 import { Icon, PlayIcon } from '../components/Icon';
+import { Superset } from '../components/Superset';
 import { Img } from '../components/Img';
 import { useGreetingImage } from '../data/greetings';
 import { go } from '../state/router';
@@ -212,10 +213,13 @@ export function Home() {
               />
             )}
             {active ? (
-              <strong>
-                {short && 'Verkürzt · '}
-                {heroMeta}
-              </strong>
+              <>
+                <strong>
+                  {short && 'Verkürzt · '}
+                  {heroMeta}
+                </strong>
+                <Superset active={active} plan={plan} pause={!!active.rest} />
+              </>
             ) : (
               <button className="a plan-preview" onClick={() => setPreview(true)}>
                 <span>
@@ -413,23 +417,35 @@ export function Home() {
         <Sheet label="Trainingsvorschau" onClose={() => setPreview(false)}>
           <SheetHead title={selected.name} kicker={`${short ? 'Verkürzt' : 'Komplett'} · ca. ${minutes} Min`} onClose={() => setPreview(false)} />
           <div className="preview-list">
-            {selected.items.map((it, i) => {
-              const ex = exById(plan, it.exerciseId);
-              const rec = recommendFor(it, ex, history, { today, deload: lightHero });
+            {workoutBlocks(selected.items).map((block, i) => {
+              const pair = block.length === 2;
+              const rounds = Math.min(...block.map((it) => (lightHero ? deloadSets(it.sets) : it.sets)));
               return (
-                <div key={i}>
-                  <Img file={ex.image} focus={ex.focus} style={{ width: 44, height: 44, borderRadius: 14, flexShrink: 0 }} />
-                  <div style={{ flex: 1 }}>
-                    <b>{shortName(ex)}</b>
-                    <small>
-                      {lightHero ? deloadSets(it.sets) : it.sets} × {it.repMin}–{it.repMax}
-                      {(it.supersetWithNext || selected.items[i - 1]?.supersetWithNext) && ' · Supersatz'}
-                    </small>
-                  </div>
-                  <span className="chip" style={TONE[rec.trend === 'new' ? 'hold' : rec.trend]}>
-                    {rec.trend === 'up' ? '↑ ' : rec.trend === 'down' ? '↓ ' : ''}
-                    {rec.kg ? fmtKg(rec.kg) + ' kg' : ex.bodyweight ? 'Körper' : '–'}
-                  </span>
+                <div key={i} className={pair ? 'pair-preview' : ''} role={pair ? 'group' : undefined} aria-label={pair ? 'Supersatz' : undefined}>
+                  {pair && (
+                    <b>
+                      Supersatz · {rounds} {rounds === 1 ? 'Runde' : 'Runden'}
+                    </b>
+                  )}
+                  {block.map((it, j) => {
+                    const ex = exById(plan, it.exerciseId);
+                    const rec = recommendFor(it, ex, history, { today, deload: lightHero });
+                    return (
+                      <div key={j} className="preview-member">
+                        <Img file={ex.image} focus={ex.focus} style={{ width: 44, height: 44, borderRadius: 14, flexShrink: 0 }} />
+                        <div style={{ flex: 1 }}>
+                          <b>{shortName(ex)}</b>
+                          <small>
+                            {lightHero ? deloadSets(it.sets) : it.sets} × {it.repMin}–{it.repMax}
+                          </small>
+                        </div>
+                        <span className="chip" style={TONE[rec.trend === 'new' ? 'hold' : rec.trend]}>
+                          {rec.trend === 'up' ? '↑ ' : rec.trend === 'down' ? '↓ ' : ''}
+                          {rec.kg ? fmtKg(rec.kg) + ' kg' : ex.bodyweight ? 'Körper' : '–'}
+                        </span>
+                      </div>
+                    );
+                  })}
                 </div>
               );
             })}

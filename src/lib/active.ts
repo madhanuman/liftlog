@@ -18,6 +18,8 @@ export interface ActiveItem {
   optional: boolean;
   /** Supersatz-Partner (Key der nächsten Übung im Plan) */
   pairKey: string | null;
+  /** Abgeschlossene Runden vor einem Übungswechsel im Supersatz. */
+  pairOffset?: number;
   status: ItemStatus;
   logged: SetLog[];
   /** vorausgefüllte Werte pro Satz */
@@ -36,6 +38,8 @@ export interface RestState {
 
 export interface ActiveSession {
   short?: boolean;
+  moment?: { file: string; at: number; exerciseId: string; pair: boolean };
+  momentIndex?: number;
   gymId?: string;
   gymName?: string;
   restMs?: number;
@@ -69,7 +73,10 @@ export function startSession(
 ): ActiveSession {
   const keyOf = (i: number) => `k${i}`;
   const deload = !!opts.deload;
+  let lastPairEnd = -1;
   const items: ActiveItem[] = workout.items.map((it, i) => {
+    const startPair = i > lastPairEnd && it.supersetWithNext && i + 1 < workout.items.length;
+    if (startPair) lastPairEnd = i + 1;
     const ex = plan.exercises.find((e) => e.id === it.exerciseId) ?? fallbackExercise(it.exerciseId);
     const sets = deload ? deloadSets(it.sets) : it.sets;
     const { targets, trend } = buildTargets(it, ex, sessions, { today: date, deload });
@@ -84,7 +91,7 @@ export function startSession(
       restSec: it.restSec,
       startKg: it.startKg,
       optional: it.optional,
-      pairKey: it.supersetWithNext && i + 1 < workout.items.length ? keyOf(i + 1) : null,
+      pairKey: startPair ? keyOf(i + 1) : null,
       status: 'todo',
       logged: [],
       targets: targets.slice(0, sets),
@@ -122,6 +129,36 @@ export function pairedWithPrev(items: ActiveItem[], i: number): boolean {
   return i > 0 && pairedWithNext(items, i - 1);
 }
 
+const completedRounds = (it: ActiveItem) => (it.pairOffset ?? 0) + it.logged.length;
+
+/** Zwei Übungen bilden nur so lange ein Paar, wie beide in der Runde vorkommen. */
+export function currentPair(session: ActiveSession) {
+  const { items } = session;
+  const i = currentIndex(session);
+  if (i < 0) return null;
+  const first = pairedWithPrev(items, i) ? i - 1 : i;
+  if (!pairedWithNext(items, first)) return null;
+  const a = items[first],
+    b = items[first + 1];
+  const round = completedRounds(items[i]) + 1;
+  const rounds = Math.min(a.sets + (a.pairOffset ?? 0), b.sets + (b.pairOffset ?? 0));
+  if (round > rounds || a.status === 'skipped' || b.status === 'skipped') return null;
+  if ((a.status === 'done' && completedRounds(a) < round) || (b.status === 'done' && completedRounds(b) < round)) return null;
+  return { members: [a, b] as const, round, rounds, second: i !== first };
+}
+
+/** Offene Supersätze beim Umsortieren als Einheit behandeln. */
+export function openBlocks(session: ActiveSession) {
+  const groups: ActiveItem[][] = [];
+  const { items } = session;
+  for (let i = 0; i < items.length; i++) {
+    if (isFixed(session, items[i])) continue;
+    if (pairedWithNext(items, i) && !isFixed(session, items[i + 1])) groups.push([items[i], items[++i]]);
+    else groups.push([items[i]]);
+  }
+  return groups;
+}
+
 export function restOf(items: ActiveItem[], i: number, defaultRest: number): number {
   const it = items[i];
   if (it.restSec != null) return it.restSec;
@@ -130,9 +167,17 @@ export function restOf(items: ActiveItem[], i: number, defaultRest: number): num
   return defaultRest;
 }
 
+// Nach «Besetzt» zuerst die noch offene Hälfte der Runde nachholen.
+function nextInBlock(items: ActiveItem[], i: number) {
+  const a = items[i],
+    b = items[i + 1];
+  if (pairedWithNext(items, i) && remaining(b) && completedRounds(a) > completedRounds(b)) return b;
+  return a;
+}
+
 function nextRemaining(items: ActiveItem[], i: number): ActiveItem | null {
-  for (let j = i + 1; j < items.length; j++) if (remaining(items[j])) return items[j];
-  for (let j = 0; j < i; j++) if (remaining(items[j])) return items[j];
+  for (let j = i + 1; j < items.length; j++) if (remaining(items[j])) return nextInBlock(items, j);
+  for (let j = 0; j < i; j++) if (remaining(items[j])) return nextInBlock(items, j);
   return null;
 }
 
@@ -194,7 +239,7 @@ export function skipItem(s: ActiveSession, key: string): { session: ActiveSessio
   const items = s.items.map((x) => (x.key === key ? { ...x, status: (x.logged.length ? 'done' : 'skipped') as ItemStatus } : x));
   let current = s.current;
   if (current === key || !remaining(items.find((x) => x.key === current))) {
-    current = nextRemaining(items, i)?.key ?? null;
+    current = pairedWithPrev(items, i) && remaining(items[i - 1]) ? items[i - 1].key : (nextRemaining(items, i)?.key ?? null);
   }
   return { session: { ...s, items, current, rest: null }, finished: current == null };
 }
@@ -205,11 +250,11 @@ export function moveToEnd(s: ActiveSession, key: string, plan?: Plan): ActiveSes
   if (i < 0) return s;
   const leg = (it: ActiveItem) => isLeg(plan?.exercises.find((e) => e.id === it.exerciseId)?.muscle);
   const items = s.items.map((it, j) => (pairedWithNext(s.items, j) && leg(it) !== leg(s.items[j + 1]) ? { ...it, pairKey: null } : it));
-  const first = pairedWithPrev(items, i) && remaining(items[i - 1]) ? i - 1 : i;
+  const first = pairedWithPrev(items, i) && (remaining(items[i - 1]) || (key === s.current && currentPair(s))) ? i - 1 : i;
   const group = items.splice(first, pairedWithNext(items, first) && remaining(items[first + 1]) ? 2 : 1);
   const at = group.some(leg) ? -1 : items.findIndex((it) => remaining(it) && leg(it));
   items.splice(at < 0 ? items.length : at, 0, ...group);
-  return { ...s, items, current: items.find(remaining)?.key ?? null, rest: null };
+  return { ...s, items, current: nextRemaining(items, -1)?.key ?? null, rest: null };
 }
 
 export function elapsedRest(s: ActiveSession, now: number) {
@@ -246,7 +291,7 @@ export function remainingTime(s: ActiveSession, now: number, defaultRest: number
 }
 
 export function isFixed(s: ActiveSession, it: ActiveItem): boolean {
-  return it.status !== 'todo' || it.key === s.current;
+  return it.status !== 'todo' || it.key === s.current || !!currentPair(s)?.members.some((m) => m.key === it.key);
 }
 
 /** Neue Reihenfolge der offenen Übungen; fixierte bleiben an ihrem Platz. */
@@ -284,6 +329,7 @@ export function replaceItem(s: ActiveSession, key: string, ex: Exercise, session
     ...old,
     exerciseId: ex.id,
     sets: planLike.sets,
+    pairOffset: completedRounds(old),
     repMin: planLike.repMin,
     repMax: planLike.repMax,
     startKg: null,
@@ -296,8 +342,15 @@ export function replaceItem(s: ActiveSession, key: string, ex: Exercise, session
   let current = s.current;
   if (old.logged.length) {
     const newKey = `k${s.seq}`;
-    items[i] = { ...old, status: 'done', sets: old.logged.length, pairKey: null };
-    items.splice(i + 1, 0, { ...fresh, key: newKey });
+    const previous: ActiveItem = { ...old, status: 'done', sets: old.logged.length, pairKey: null };
+    if (pairedWithPrev(items, i)) {
+      items[i - 1] = { ...items[i - 1], pairKey: newKey };
+      items[i] = { ...fresh, key: newKey };
+      items.splice(i - 1, 0, previous);
+    } else {
+      items[i] = previous;
+      items.splice(i + 1, 0, { ...fresh, key: newKey });
+    }
     if (current === key) current = newKey;
     return { ...s, items, current, seq: s.seq + 1 };
   }
@@ -348,7 +401,8 @@ export function toSession(s: ActiveSession, now: number): Session {
       entries.push({ exerciseId: it.exerciseId, sets: [], skipped: true, plannedSets: it.sets, repMin: it.repMin, repMax: it.repMax });
     }
   }
-  const doneSlots = new Set(s.items.filter((x) => x.logged.length).map((x) => x.slot));
+  // Auch ein vorzeitiges Ende mitten in der letzten Übung ist ein Teiltraining.
+  const partial = !s.items.some((it) => it.logged.length) || s.items.some((it) => !it.optional && it.logged.length < it.sets);
   return {
     id: s.id,
     ...(s.short ? { short: true } : {}),
@@ -360,7 +414,7 @@ export function toSession(s: ActiveSession, now: number): Session {
     startedAt: s.startedAt,
     endedAt: now,
     durationSec: Math.round((now - s.startedAt) / 1000),
-    partial: doneSlots.size < s.slotCount,
+    partial,
     plannedCount: s.slotCount,
     entries,
     updatedAt,
@@ -389,8 +443,15 @@ export function detectChanges(s: ActiveSession, workout: Workout): Change[] {
       out.push({ id: `skip-${slot}`, kind: 'skip', slot, exerciseId: planEx });
     }
   }
-  const order: number[] = [];
-  for (const it of s.items) if (it.slot >= 0 && !order.includes(it.slot)) order.push(it.slot);
+  // Nur die letzte Variante eines Platzes bestimmt nach einem Tausch seine Position.
+  const order = [
+    ...new Set(
+      s.items
+        .map((it) => it.slot)
+        .filter((slot) => slot >= 0)
+        .reverse(),
+    ),
+  ].reverse();
   const identity = order.every((v, i) => i === 0 || v > order[i - 1]);
   if (!identity) out.push({ id: 'order', kind: 'order', order });
   return out;

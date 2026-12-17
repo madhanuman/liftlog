@@ -5,7 +5,7 @@ import { Img } from '../components/Img';
 import { go } from '../state/router';
 import { getState, laterCurrent, replaceCurrent, savePlan, skipCurrent } from '../state/store';
 import { useGym } from '../state/useGym';
-import { currentIndex, currentItem } from '../lib/active';
+import { currentIndex, currentItem, currentPair } from '../lib/active';
 import { lastPerformance, workingKg } from '../lib/progression';
 import { exById, uniqueId } from '../lib/planUtil';
 import { RELATED } from '../lib/catalog';
@@ -58,6 +58,7 @@ export function Replace() {
   const idx = currentIndex(active);
   const chosen = options.find((o) => o.id === sel) ?? (q.trim() ? null : options[0] ?? null);
   const name = shortName(ex);
+  const partner = currentPair(active)?.members.find((member) => member.key !== it.key);
   const exact = plan.exercises.some((e) => norm(e.name) === norm(q.trim()));
 
   const create = async () => {
@@ -116,6 +117,12 @@ export function Replace() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             <span style={{ fontSize: 13, fontWeight: 600, color: C.text2 }}>
               Übung {idx + 1} · {name} besetzt?
+              {partner && (
+                <>
+                  <br />
+                  Supersatz mit {shortName(exById(plan, partner.exerciseId))}
+                </>
+              )}
             </span>
             <h1 style={{ margin: 0, fontSize: 26, lineHeight: 1.12, fontWeight: 700, letterSpacing: -0.8 }}>Was machst du stattdessen?</h1>
           </div>
