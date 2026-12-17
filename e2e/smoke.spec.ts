@@ -143,7 +143,12 @@ test('kurzes Training bis zum Beinsatz, Abschluss und Verlauf', async ({ page })
   await page.getByRole('button', { name: 'Training starten' }).click();
   for (const [index, n] of [1, 2, 1, 2, 1, 1, 2, 2, 1].entries()) {
     if (index >= 4 && index <= 7) {
-      if (index === 5) await page.reload();
+      if (index === 5) {
+        // Erst nach dem Partnerwechsel und dem Commit in IndexedDB neu laden.
+        await expect(page.locator('.pair-member[aria-current="step"] strong')).toHaveText(names[1]);
+        await expect(page.getByRole('button', { name: 'Satz 1 erledigt' })).toBeEnabled();
+        await page.reload();
+      }
       await expect(page.locator('.pair-caption')).toContainText('Runde ' + (index < 6 ? 1 : 2) + ' von 2');
       await expect(page.locator('.pair-member strong')).toHaveText(names);
       await expect(page.locator('.pair-member[aria-current="step"] strong')).toHaveText(names[index % 2]);

@@ -20,6 +20,7 @@ export function Training() {
   const [zoom, setZoom] = useState<Exercise | null>(null);
   const now = useNow(1000);
   const [confirmNode, ask] = useConfirm();
+  const [saving, setSaving] = useState(false);
   const [editIdx, setEditIdx] = useState<number | null>(null);
 
   const it = active ? currentItem(active) : null;
@@ -99,9 +100,15 @@ export function Training() {
       setEditIdx(null);
       return;
     }
-    const r = await logSet(set);
-    if (r === 'rest') go('pause');
-    else if (r === 'finished') go('abschluss', true);
+    // Beim direkten Wechsel im Supersatz erst nach dem lokalen Speichern erneut freigeben.
+    setSaving(true);
+    try {
+      const r = await logSet(set);
+      if (r === 'rest') go('pause');
+      else if (r === 'finished') go('abschluss', true);
+    } finally {
+      setSaving(false);
+    }
   };
 
   const skip = async () => {
@@ -438,7 +445,7 @@ export function Training() {
       )}
 
       <div className="bottom" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <button className="primary" disabled={draft.reps < 1} onClick={() => void submit()} style={{ flexGrow: 1, width: 'auto' }}>
+        <button className="primary" disabled={saving || draft.reps < 1} onClick={() => void submit()} style={{ flexGrow: 1, width: 'auto' }}>
           <span className="ic">
             <Icon name="check" size={16} sw={3} color={C.ink} />
           </span>
