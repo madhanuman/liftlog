@@ -3,14 +3,33 @@ import type { BackupFile, Plan, Session, SetLog, Settings, Workout } from '../ty
 import { DEFAULT_SETTINGS } from '../types';
 import { kv, sessionsDb } from '../data/db';
 import { seedPlanData, seedSessions } from '../data/seed';
+import { gymFor, gymPlan, gymSessions } from '../lib/gym';
+import { isLeg, legsLast, shortWorkout } from '../lib/program';
+import { ART } from '../lib/story';
 import { migratePlan } from '../lib/catalog';
 import { backup, type BackupStatus } from '../data/backup';
 import { prefetchImages, refreshChangedImages, setImageRepo } from '../data/images';
 import { buildBackup, mergeBackups } from '../lib/backupFormat';
 import { localDate } from '../lib/format';
 import {
-  adjustRest, applyChanges, completeSet, detectChanges, editLoggedSet, moveToEnd, reorder, replaceItem,
-  skipItem, startRest, startSession, toggleRestPause, toSession, type ActiveSession, type Change,
+  elapsedRest,
+  shortLeft,
+  limitRest,
+  adjustRest,
+  applyChanges,
+  completeSet,
+  detectChanges,
+  editLoggedSet,
+  moveToEnd,
+  reorder,
+  replaceItem,
+  skipItem,
+  startRest,
+  startSession,
+  toggleRestPause,
+  toSession,
+  type ActiveSession,
+  type Change,
 } from '../lib/active';
 import { lastCycleSession } from '../lib/sessions';
 import { stampBaseKg } from '../lib/machine';
@@ -117,7 +136,7 @@ async function touch(backupDelay = 10_000): Promise<void> {
 }
 
 export function allImages(plan: Plan): (string | null)[] {
-  return [plan.finishImage, ...plan.workouts.map((w) => w.image), ...plan.exercises.map((e) => e.image)];
+  return [...ART, plan.finishImage, ...plan.workouts.map((w) => w.image), ...plan.exercises.map((e) => e.image)];
 }
 
 export async function init(): Promise<void> {
@@ -149,7 +168,12 @@ export async function init(): Promise<void> {
     deleted: deleted ?? {},
     backup: backup.status,
   });
-  if (migrated?.changed && setupDone) await savePlan(migrated.plan);
+  if (migrated?.changed && setupDone) {
+    // Das Sortieren ist keine manuelle Planänderung. Ein neuerer Plan auf einem
+    // anderen Gerät soll beim Abgleich weiterhin Vorrang haben.
+    await kv.set('plan', migrated.plan);
+    await touch();
+  }
   // erst alles Fehlende laden, dann prüfen, ob sich Bilder in liftlog-data geändert haben
   if (plan) void prefetchImages(allImages(plan)).then(() => refreshChangedImages());
   if (navigator.storage?.persist) void navigator.storage.persist().catch(() => undefined);
@@ -193,7 +217,7 @@ export async function loadBackupFile(file: BackupFile, fromRemote: boolean): Pro
 /* ---------- Plan, Einstellungen ---------- */
 
 export async function savePlan(plan: Plan): Promise<void> {
-  const next = { ...plan, updatedAt: new Date().toISOString() };
+  const next = { ...plan, workouts: plan.workouts.map((w) => legsLast(w, plan.exercises)), updatedAt: new Date().toISOString() };
   setState({ plan: next });
   await kv.set('plan', next);
   await touch();
@@ -247,12 +271,17 @@ async function setActive(active: ActiveSession | null): Promise<void> {
   else await kv.del('active');
 }
 
-export async function startWorkout(workoutId: string): Promise<void> {
+export async function startWorkout(workoutId: string, short = false): Promise<void> {
   const w = state.plan.workouts.find((x) => x.id === workoutId);
-  if (!w) return;
+  if (!w || !w.items.length || state.active) return;
   const now = Date.now();
   const date = localDate(new Date(now));
-  await setActive(startSession(w, state.plan, state.sessions, now, date, { deload: deloadActive(state.settings, date) }));
+  const gym = gymFor(state.settings);
+  const plan = gymPlan(state.plan, gym);
+  const deload = deloadActive(state.settings, date);
+  const selected = short ? shortWorkout(w, plan, state.sessions, state.settings.defaultRestSec, deload) : legsLast(w, plan.exercises);
+  const active = startSession(selected, plan, gymSessions(state.sessions, gym), now, date, { deload, short });
+  await setActive({ ...active, restMs: 0, ...(gym && { gymId: gym.id, gymName: gym.name }) });
   if (state.settings.keepAwake) void keepAwake(true);
 }
 
@@ -265,19 +294,25 @@ export type LogOutcome = 'rest' | 'next' | 'finished';
 export async function logSet(set: SetLog): Promise<LogOutcome> {
   const a = state.active;
   if (!a) return 'finished';
-  const r = completeSet(a, set, state.settings.defaultRestSec);
+  const now = Date.now();
+  if (shortLeft(a, now) === 0) {
+    if (a.items.some((it) => it.logged.length)) await finishWorkout();
+    else await discardWorkout();
+    return 'finished';
+  }
+  const r = completeSet({ ...a, restMs: elapsedRest(a, now) }, { ...set, loggedAt: now }, state.settings.defaultRestSec);
   if (r.finished) {
     await setActive(r.session);
     await finishWorkout();
     return 'finished';
   }
-  const rest = r.restSec > 0 && state.settings.autoRest ? startRest(Date.now(), r.restSec) : null;
+  const rest = r.restSec > 0 && state.settings.autoRest ? startRest(now, Math.min(r.restSec, shortLeft(a, now) / 1000)) : null;
   await setActive({ ...r.session, rest });
   return rest ? 'rest' : 'next';
 }
 
 export async function editSet(key: string, index: number, set: SetLog): Promise<void> {
-  if (state.active) await setActive(editLoggedSet(state.active, key, index, set));
+  if (state.active) await setActive(editLoggedSet(state.active, key, index, { ...state.active.items.find((it) => it.key === key)?.logged[index], ...set }));
 }
 
 export async function skipCurrent(key: string): Promise<boolean> {
@@ -292,38 +327,62 @@ export async function skipCurrent(key: string): Promise<boolean> {
 }
 
 export async function laterCurrent(key: string): Promise<void> {
-  if (state.active) await setActive(moveToEnd(state.active, key));
+  if (state.active) await setActive(moveToEnd(state.active, key, state.plan));
 }
 
 export async function reorderActive(openKeys: string[]): Promise<void> {
-  if (state.active) await setActive(reorder(state.active, openKeys));
+  if (!state.active) return;
+  const active = state.active;
+  const leg = (key: string) => isLeg(state.plan.exercises.find((e) => e.id === active.items.find((it) => it.key === key)?.exerciseId)?.muscle);
+  await setActive(
+    reorder(
+      active,
+      [...openKeys].sort((a, b) => Number(leg(a)) - Number(leg(b))),
+    ),
+  );
 }
 
 export async function replaceCurrent(key: string, exerciseId: string): Promise<void> {
-  const ex = state.plan.exercises.find((e) => e.id === exerciseId);
+  const gym = gymFor(state.settings);
+  const ex = gymPlan(state.plan, gym).exercises.find((e) => e.id === exerciseId);
   const own = state.plan.workouts.flatMap((w) => w.items).find((x) => x.exerciseId === exerciseId);
-  if (state.active && ex) await setActive(replaceItem(state.active, key, ex, state.sessions, own));
+  if (state.active && ex) {
+    const next = replaceItem(state.active, key, ex, gymSessions(state.sessions, gym), own);
+    await setActive(isLeg(ex.muscle) && next.current ? moveToEnd(next, next.current, state.plan) : next);
+  }
 }
 
 export async function restAdjust(delta: number): Promise<void> {
   const a = state.active;
-  if (a?.rest) await setActive({ ...a, rest: adjustRest(a.rest, delta, Date.now()) });
+  const now = Date.now();
+  if (a?.rest) await setActive({ ...a, rest: limitRest(a, adjustRest(a.rest, delta, now), now) });
 }
 
 export async function restToggle(): Promise<void> {
   const a = state.active;
-  if (a?.rest) await setActive({ ...a, rest: toggleRestPause(a.rest, Date.now()) });
+  const now = Date.now();
+  if (a?.rest) await setActive({ ...a, rest: limitRest(a, toggleRestPause(a.rest, now), now) });
 }
 
 export async function restEnd(): Promise<void> {
   const a = state.active;
-  if (a?.rest) await setActive({ ...a, rest: null });
+  if (a?.rest) await setActive({ ...a, restMs: elapsedRest(a, Date.now()), rest: null });
 }
 
-export async function finishWorkout(): Promise<void> {
+// Timer, letzte Eingabe und Wiederaufnahme können im selben Moment den Abschluss auslösen.
+let finishing: Promise<void> | null = null;
+export function finishWorkout(): Promise<void> {
+  if (!finishing)
+    finishing = persistWorkout().finally(() => {
+      finishing = null;
+    });
+  return finishing;
+}
+
+async function persistWorkout(): Promise<void> {
   const a = state.active;
   if (!a) return;
-  const session = stampBaseKg(toSession(a, Date.now()), state.plan);
+  const session = stampBaseKg(toSession(a, Date.now()), gymPlan(state.plan, gymFor(state.settings)));
   const workout = state.plan.workouts.find((w) => w.id === a.workoutId);
   const changes = workout ? detectChanges(a, workout) : [];
   const names: Record<string, string> = {};

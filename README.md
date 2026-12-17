@@ -4,9 +4,19 @@ Persönlicher Gym-Tracker als PWA: Ganzkörper 3× pro Woche (Fokus Oberkörper)
 
 - Spezifikation: [SPEC.md](SPEC.md)
 - Design: [docs/design](docs/design)
-- App: https://madhanuman.github.io/liftlog/ (nach dem ersten Deploy)
+- App: https://madhanuman.github.io/liftlog/
 
-Daten und Bilder liegen nicht in diesem Repo.
+Das persönliche Backup und die Trainingsbilder liegen im privaten Repo.
+
+## Training
+
+Auf Home die Einheit und **Komplett** oder **Verkürzt** wählen. Die Vorschau zeigt Übungen, geplante Gewichte und bei passendem Verlauf ein freiwilliges Rekordziel. Beide Startknöpfe auf Home verwenden dieselbe Auswahl.
+
+- **Komplett** behält alle Übungen und Sätze. Beinübungen kommen bei jedem Training zuletzt.
+- **Verkürzt** plant rund 30 Minuten. Nach 45 Minuten inklusive Pausen speichert die App die bestätigten Sätze. War die App im Hintergrund angehalten, holt sie den Abschluss beim Öffnen nach. Ohne bestätigten Satz entfällt der Eintrag. Die Kürzung gilt nur für die aktuelle Einheit.
+- [Kurztraining vorwählen](https://madhanuman.github.io/liftlog/#/kurz) eignet sich für ein Lesezeichen oder einen NFC-Tag. Der Timer startet erst mit «Start».
+- Unter **Verlauf → Kraft** liegen Rekorde und Trends. **Zyklus** zeigt die abgeschlossenen Kapitel und direkten Sätze im Vergleich zum eigenen Plan. Unter **Galerie** lassen sich freigespielte Titelbilder auswählen.
+- Unter **Einstellungen → Trainingsort** lassen sich Gyms mit eigenen Gewichtsschritten, Grundgewichten und Seilzugübersetzungen hinterlegen. Bisherige Einheiten gehören zum Stammgym.
 
 ## Einrichtung
 

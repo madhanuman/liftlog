@@ -1,3 +1,4 @@
+import { legsLast } from './program';
 import type { Exercise, Plan, PlanItem, Workout } from '../types';
 
 /**
@@ -6,9 +7,10 @@ import type { Exercise, Plan, PlanItem, Workout } from '../types';
  * v5: Ganzkörper 3× pro Woche statt Torso/Limbs, v6: 2 Sätze pro Übung, Standardpause, Iso-Lateral → Flachbankdrücken,
  * v7: Einheit «Ganzkörper Hanteln» (freie Gewichte, Smith Machine, Klimmzugstange),
  * v8: passendere Bilder für KH-Reverse-Fly und KH-Overhead, v9: eigene Bilder für weitere Übungen,
- * v10: Klimmzüge statt einarmigem Latzug in B, doppeltes «Rudern an der Maschine» entfernt.
+ * v10: Klimmzüge statt einarmigem Latzug in B, doppeltes «Rudern an der Maschine» entfernt,
+ * v11: Beinübungen ans Ende, auch bei eigenen Einheiten.
  */
-export const CATALOG_VERSION = 10;
+export const CATALOG_VERSION = 11;
 
 const ex = (id: string, name: string, short: string, muscle: string, image: string, stepKg: number, bodyweight = false): Exercise => ({
   id,
@@ -129,40 +131,40 @@ const fullBody = (id: string, name: string, from: string, items: PlanItem[]) => 
 
 /**
  * Ganzkörper 3× pro Woche, Fokus Oberkörper (v5, seit v6 mit 2 Sätzen). Jede Einheit: zwei Grundübungen
- * Brust/Rücken, dann eine Beinübung (Erhaltung), danach Schultern und Arme, kleine Muskeln als Supersätze.
+ * Brust/Rücken, Schultern und Arme, kleine Muskeln als Supersätze, zuletzt eine Beinübung.
  * Pause überall die Standardpause aus den Einstellungen (3 Min). Sätze pro Woche: Rücken 10, Brust 8,
- * seitliche Schulter 6, Bizeps 6, Trizeps 6, hintere Schulter 4, Quadrizeps 4, Hamstrings 2. Je ca. 60 Min.
+ * seitliche Schulter 6, Bizeps 6, Trizeps 6, hintere Schulter 4, Quadrizeps 4, Hamstrings 2. Je ca. 53 Min.
  */
 const FULL_BODY = [
   fullBody('ganzkoerper-a', 'Ganzkörper A', 'torso-a', [
     item('iso-lateral-druecken', 2, 6, 8, 60, null),
     item('latzug', 2, 8, 10, 28.5, null),
-    item('beinpresse', 2, 8, 12, 100, null),
     item('kabelrudern-breit', 2, 10, 12, 20, null),
     item('kabel-seitheben', 2, 10, 15, 5, null, true),
     item('reverse-pec-deck', 2, 12, 15, 25, null),
     item('bayesian-curl', 2, 10, 12, 8, null, true),
     item('trizeps-pushdown', 2, 10, 15, 20, null),
+    item('beinpresse', 2, 8, 12, 100, null),
   ]),
   fullBody('ganzkoerper-b', 'Ganzkörper B', 'limbs-a', [
     item('brustgestuetztes-rudern', 2, 8, 10, 90, null),
     item('schraege-brustpresse', 2, 8, 10, 55, null),
-    item('sitzender-beinbeuger', 2, 10, 12, 35, null),
     item('klimmzuege', 2, 6, 10, null, null),
     item('pec-deck', 2, 12, 15, 35, null, true),
     item('seitheben', 2, 12, 20, 30, null),
     item('preacher-curl', 2, 8, 12, 35, null, true),
     item('overhead-trizeps', 2, 10, 12, 17, null),
+    item('sitzender-beinbeuger', 2, 10, 12, 35, null),
   ]),
   fullBody('ganzkoerper-c', 'Ganzkörper C', 'torso-b', [
     item('flachbank-kurzhantel', 2, 8, 12, 22, null),
     item('latzug', 2, 8, 10, 28.5, null),
-    item('hackenschmidt', 2, 6, 10, 50, null),
     item('schulterdruecken-maschine', 2, 8, 12, 30, null),
     item('kabel-seitheben', 2, 10, 15, 5, null, true),
     item('reverse-pec-deck', 2, 12, 15, 25, null),
     item('kabel-curl', 2, 10, 15, 15, null, true),
     item('overhead-trizeps', 2, 10, 12, 17, null),
+    item('hackenschmidt', 2, 6, 10, 50, null),
   ]),
 ];
 const FULL_BODY_IDS = FULL_BODY.map((f) => f.workout.id);
@@ -180,12 +182,12 @@ const HANTELN: Workout = {
   items: [
     item('smith-schraegbank', 2, 6, 10, 30, null),
     item('klimmzuege', 2, 6, 10, null, null),
-    item('goblet-kniebeuge', 2, 10, 15, 16, null),
     item('schraegbank-rudern', 2, 8, 12, 16, null),
     item('kh-seitheben', 2, 12, 20, 6, null, true),
     item('kh-reverse-fly', 2, 12, 20, 5, null),
     item('schraegbank-curl', 2, 10, 15, 8, null, true),
     item('kh-overhead-trizeps', 2, 10, 15, 14, null),
+    item('goblet-kniebeuge', 2, 10, 15, 16, null),
   ],
 };
 
@@ -243,6 +245,7 @@ export function migratePlan(plan: Plan): { plan: Plan; changed: boolean } {
     workouts = [...workouts.slice(0, after + 1), structuredClone(HANTELN), ...workouts.slice(after + 1)];
   }
   if (from < 10) ({ exercises, workouts } = v10(exercises, workouts));
+  workouts = workouts.map(w => legsLast(w, exercises));
   return { plan: { ...plan, exercises, workouts, cycle, catalog: CATALOG_VERSION }, changed: true };
 }
 

@@ -1,7 +1,8 @@
 import type { Exercise, Focus, Plan, Session, Workout } from '../types';
 import { fallbackExercise } from './active';
 import { LEGACY_WORKOUT_IMAGES } from './catalog';
-import { deloadSets, recommendFor, summarize, type Recommendation, type TrendSummary } from './progression';
+import { durationSeconds } from './program';
+import { recommendFor, summarize, type Recommendation, type TrendSummary } from './progression';
 
 export function exById(plan: Plan, id: string): Exercise {
   return plan.exercises.find((e) => e.id === id) ?? fallbackExercise(id);
@@ -14,15 +15,9 @@ export function workoutLook(plan: Plan, workoutId: string): { image: string | nu
   return { image: Object.hasOwn(LEGACY_WORKOUT_IMAGES, workoutId) ? LEGACY_WORKOUT_IMAGES[workoutId] : null, focus: null };
 }
 
-/** Geschätzte Dauer: 45 s pro Satz + Pausen + 90 s Wechsel pro Übung, auf 5 Min gerundet. `deload` = halbe Sätze. */
+/** Gleiche Zeitbasis für Vorschau und laufendes Training, auf volle Minuten aufgerundet. */
 export function estimateMinutes(w: Workout, defaultRest: number, deload = false): number {
-  let sec = 0;
-  w.items.forEach((it, i) => {
-    const pairedNext = it.supersetWithNext && i + 1 < w.items.length;
-    const rest = pairedNext ? 0 : it.restSec ?? defaultRest;
-    sec += (deload ? deloadSets(it.sets) : it.sets) * (45 + rest) + 90;
-  });
-  return Math.max(5, Math.round(sec / 60 / 5) * 5);
+  return Math.ceil(durationSeconds(w.items,defaultRest,deload)/60);
 }
 
 /** `today` (YYYY-MM-DD) berücksichtigt den Wiedereinstieg nach langer Pause. */

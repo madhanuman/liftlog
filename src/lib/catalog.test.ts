@@ -100,7 +100,7 @@ describe('Ganzkörper-Plan (Katalog v5)', () => {
     for (const w of plan.workouts.filter((x) => plan.cycle.includes(x.id))) for (const it of w.items) expect(before.has(it.exerciseId)).toBe(true);
   });
 
-  it('Fokus Oberkörper mit 2 Sätzen: Beine je eine Übung nach den zwei Hauptübungen, Standardpause 3 Min, höchstens 60 Min', () => {
+  it('Fokus Oberkörper mit 2 Sätzen: Beine je eine Übung zum Schluss, Standardpause 3 Min, höchstens 60 Min', () => {
     const plan = seedPlanData();
     const muscle = (id: string) => plan.exercises.find((e) => e.id === id)!.muscle;
     const legs = ['Quadrizeps', 'Hamstrings', 'Waden', 'Schienbein'];
@@ -110,7 +110,7 @@ describe('Ganzkörper-Plan (Katalog v5)', () => {
       // Sätze pro Woche: der Zyklus A → B → C (die Hantel-Einheit kommt nur dazu)
       if (plan.cycle.includes(w.id)) for (const it of w.items) perWeek[muscle(it.exerciseId)] = (perWeek[muscle(it.exerciseId)] ?? 0) + it.sets;
       expect(w.items.every((it) => it.sets === 2 && it.restSec === null && !it.optional)).toBe(true);
-      expect(w.items.flatMap((it, i) => (legs.includes(muscle(it.exerciseId)) ? [i] : []))).toEqual([2]);
+      expect(w.items.flatMap((it, i) => (legs.includes(muscle(it.exerciseId)) ? [i] : []))).toEqual([w.items.length - 1]);
       expect(estimateMinutes(w, DEFAULT_SETTINGS.defaultRestSec)).toBeLessThanOrEqual(60);
     }
     expect(perWeek['Rücken']).toBeGreaterThanOrEqual(10);
@@ -237,7 +237,7 @@ describe('Katalog v7: Ganzkörper Hanteln (freie Gewichte, Smith Machine, Klimmz
     const w = plan.workouts[3];
     expect(w).toMatchObject({ name: 'Ganzkörper Hanteln', image: '04_limbs-b.webp', optionalInCycle: false });
     expect(w.items.map((it) => it.exerciseId)).toEqual([
-      'smith-schraegbank', 'klimmzuege', 'goblet-kniebeuge', 'schraegbank-rudern', 'kh-seitheben', 'kh-reverse-fly', 'schraegbank-curl', 'kh-overhead-trizeps',
+      'smith-schraegbank', 'klimmzuege', 'schraegbank-rudern', 'kh-seitheben', 'kh-reverse-fly', 'schraegbank-curl', 'kh-overhead-trizeps', 'goblet-kniebeuge',
     ]);
     expect(w.items.every((it) => it.sets === 2 && it.restSec === null && !it.optional)).toBe(true);
     expect(w.items.filter((it) => it.supersetWithNext).map((it) => it.exerciseId)).toEqual(['kh-seitheben', 'schraegbank-curl']);
@@ -251,7 +251,7 @@ describe('Katalog v7: Ganzkörper Hanteln (freie Gewichte, Smith Machine, Klimmz
     const w = plan.workouts.find((x) => x.id === 'ganzkoerper-hanteln')!;
     const exs = w.items.map((it) => exById(plan, it.exerciseId));
     expect(exs.map((e) => e.name).join(' | ')).not.toMatch(/\(Maschine\)|Kabel|Seil|Pec Deck|Presse\b/);
-    expect(exs.map((e) => e.muscle)).toEqual(['Brust', 'Rücken', 'Quadrizeps', 'Rücken', 'Seitliche Schulter', 'Hintere Schulter', 'Bizeps', 'Trizeps']);
+    expect(exs.map((e) => e.muscle)).toEqual(['Brust', 'Rücken', 'Rücken', 'Seitliche Schulter', 'Hintere Schulter', 'Bizeps', 'Trizeps', 'Quadrizeps']);
     expect(exs.find((e) => e.id === 'klimmzuege')?.bodyweight).toBe(true);
     expect(estimateMinutes(w, DEFAULT_SETTINGS.defaultRestSec)).toBeLessThanOrEqual(60);
     for (const it of w.items) expect(jumpHint(it, exById(plan, it.exerciseId), [])).toBeNull();
@@ -341,7 +341,7 @@ describe('Katalog v10', () => {
     const { plan } = migratePlan(v9());
     const b = plan.workouts.find((w) => w.id === 'ganzkoerper-b')!;
     expect(b.items.some((it) => it.exerciseId === 'einarmiger-latzug')).toBe(false);
-    expect(b.items[3]).toMatchObject({ exerciseId: 'klimmzuege', repMin: 6, repMax: 10, startKg: null });
+    expect(b.items[2]).toMatchObject({ exerciseId: 'klimmzuege', repMin: 6, repMax: 10, startKg: null });
     expect(plan.exercises.some((e) => e.id === 'maschinen-rudern')).toBe(false);
     expect(plan.exercises.some((e) => e.id === 'einarmiger-latzug')).toBe(true);
   });

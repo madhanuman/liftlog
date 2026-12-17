@@ -4,6 +4,8 @@ import { Icon } from '../components/Icon';
 import { Img } from '../components/Img';
 import { ImageEditor } from '../components/ImageEditor';
 import { go } from '../state/router';
+import { isLeg } from '../lib/program';
+import { gymSessions } from '../lib/gym';
 import { getState, savePlan, saveWorkout, useApp } from '../state/store';
 import { exById, uniqueId } from '../lib/planUtil';
 import { baseName, fmtKg, listName, fmtRest, parseKg, repRange } from '../lib/format';
@@ -181,6 +183,7 @@ export function PlanList() {
 function ItemCard({ it, i, w, plan, sessions, onChange, onMove, onRemove }: { it: PlanItem; i: number; w: Workout; plan: Plan; sessions: Session[]; onChange: (p: Partial<PlanItem>) => void; onMove: (d: number) => void; onRemove: () => void }) {
   const ex = exById(plan, it.exerciseId);
   const jump = jumpHint(it, ex, sessions);
+  const inGroup = (j:number) => !!w.items[j] && isLeg(ex.muscle) === isLeg(exById(plan,w.items[j].exerciseId).muscle);
   const isLast = i === w.items.length - 1;
   const restless = it.supersetWithNext && !isLast;
   const step = ex.stepKg || 2.5;
@@ -198,10 +201,10 @@ function ItemCard({ it, i, w, plan, sessions, onChange, onMove, onRemove }: { it
             {ex.muscle ? ` · ${ex.muscle}` : ''}
           </span>
         </button>
-        <button className="cb" disabled={i === 0} onClick={() => onMove(-1)} aria-label="Nach vorne" style={{ width: 36, height: 36, border: 0, background: 'rgba(14,26,20,.06)' }}>
+        <button className="cb" disabled={!inGroup(i-1)} onClick={() => onMove(-1)} aria-label="Nach vorne" style={{ width: 36, height: 36, border: 0, background: 'rgba(14,26,20,.06)' }}>
           <Icon name="up" size={16} sw={2.2} />
         </button>
-        <button className="cb" disabled={isLast} onClick={() => onMove(1)} aria-label="Nach hinten" style={{ width: 36, height: 36, border: 0, background: 'rgba(14,26,20,.06)' }}>
+        <button className="cb" disabled={!inGroup(i+1)} onClick={() => onMove(1)} aria-label="Nach hinten" style={{ width: 36, height: 36, border: 0, background: 'rgba(14,26,20,.06)' }}>
           <Icon name="down" size={16} sw={2.2} />
         </button>
         <button className="cb" onClick={onRemove} aria-label="Aus der Einheit entfernen" style={{ width: 36, height: 36, border: 0, background: C.downBg, color: C.down }}>
@@ -242,7 +245,7 @@ function ItemCard({ it, i, w, plan, sessions, onChange, onMove, onRemove }: { it
         onDec={() => onChange({ startKg: it.startKg == null ? null : roundKg(Math.max(0, it.startKg - step)) || (ex.bodyweight ? null : 0) })}
         onInc={() => onChange({ startKg: roundKg((it.startKg ?? 0) + step) })}
       />
-      <Toggle label="Supersatz mit nächster" hint={isLast ? 'letzte Übung' : 'im Wechsel, Pause danach'} on={it.supersetWithNext && !isLast} onChange={(v) => !isLast && onChange({ supersetWithNext: v })} />
+      {inGroup(i+1) && <Toggle label="Supersatz mit nächster" hint="im Wechsel, Pause danach" on={it.supersetWithNext} onChange={(v) => onChange({ supersetWithNext: v })} />}
       <Toggle label="Optional" hint="darf ohne Nachfrage wegfallen" on={it.optional} onChange={(v) => onChange({ optional: v })} />
     </div>
   );
@@ -285,7 +288,8 @@ export function ExercisePicker({ onPick, onClose, exclude }: { onPick: (id: stri
 }
 
 export function WorkoutEdit({ id }: { id: string }) {
-  const { plan, sessions } = useApp();
+  const { plan, sessions:allSessions } = useApp();
+  const sessions = gymSessions(allSessions);
   const [picker, setPicker] = useState(false);
   const [confirmNode, ask] = useConfirm();
   const w = plan.workouts.find((x) => x.id === id);
@@ -373,7 +377,7 @@ export function WorkoutEdit({ id }: { id: string }) {
         </Card>
 
         <p className="lbl" style={{ marginTop: 18 }}>
-          Übungen
+          Übungen · Beine immer am Schluss
         </p>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {w.items.map((it, i) => (

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Nav, Sheet, SheetHead, Switch, Toast, useConfirm } from '../components/ui';
 import { Icon, type IconName } from '../components/Icon';
+import { Gyms } from '../components/Gyms';
 import { TokenForm } from '../components/TokenForm';
 import { go } from '../state/router';
 import { backupNow, getState, loadBackupFile, updateSettings, useApp } from '../state/store';
@@ -249,7 +250,8 @@ export function Settings() {
         </div>
 
         <div style={{ marginTop: 18 }}>
-          <p className="lbl">Training</p>
+          <Gyms />
+          <p className="lbl" style={{ marginTop:18 }}>Training</p>
           <div className="g" style={{ borderRadius: 24, padding: '4px 14px' }}>
             {toggles.map((t, i) => (
               <div key={t.key} className="set" style={i ? { borderTop: '1px solid rgba(14,26,20,.07)' } : undefined}>

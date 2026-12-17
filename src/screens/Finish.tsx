@@ -2,7 +2,10 @@ import { useEffect, useMemo } from 'react';
 import { BackupChip, PrimaryButton, Seg } from '../components/ui';
 import { Img } from '../components/Img';
 import { go } from '../state/router';
-import { confirmFinish, setFinishChoice, useApp } from '../state/store';
+import { confirmFinish, setFinishChoice } from '../state/store';
+import { useGym } from '../state/useGym';
+import { chapters, milestones } from '../lib/story';
+import { SHORT_LIMIT } from '../lib/program';
 import { setCount, volume } from '../lib/sessions';
 import { recommendFor } from '../lib/progression';
 import { sessionRecords, type PersonalRecord } from '../lib/records';
@@ -18,7 +21,7 @@ const tone = { ...TONE, new: TONE.hold };
 const arrow = { up: '↑', down: '↓', hold: '→', new: '→' } as const;
 
 function changeText(c: Change, plan: Plan, names: Record<string, string>): { title: string; sub: string } {
-  const n = (id: string) => (plan.exercises.some((e) => e.id === id) ? shortName(exById(plan, id)) : names[id] ?? id);
+  const n = (id: string) => (plan.exercises.some((e) => e.id === id) ? shortName(exById(plan, id)) : (names[id] ?? id));
   if (c.kind === 'replace') return { title: `${n(c.from)} → ${n(c.to)}`, sub: 'Heute ersetzt. Soll das so bleiben?' };
   if (c.kind === 'skip') return { title: `${n(c.exerciseId)} übersprungen`, sub: 'Heute ausgelassen. Auch aus dem Plan nehmen?' };
   return { title: 'Reihenfolge geändert', sub: 'Heute anders trainiert. Soll das so bleiben?' };
@@ -32,7 +35,7 @@ function recordLabel(x: PersonalRecord, machine: boolean): string {
 }
 
 export function Finish() {
-  const { finish, sessions, plan, settings } = useApp();
+  const { basePlan, finish, sessions, plan, settings, history } = useGym();
   const session = finish ? sessions.find((s) => s.id === finish.sessionId) : null;
 
   useEffect(() => {
@@ -45,13 +48,32 @@ export function Finish() {
       .filter((e) => e.sets.length)
       .map((e) => {
         const ex = exById(plan, e.exerciseId);
-        const item = { exerciseId: e.exerciseId, sets: e.plannedSets ?? e.sets.length, repMin: e.repMin ?? 8, repMax: e.repMax ?? 12, startKg: null, restSec: null, supersetWithNext: false, optional: false };
-        const r = recommendFor(item, ex, sessions);
+        const item = {
+          exerciseId: e.exerciseId,
+          sets: e.plannedSets ?? e.sets.length,
+          repMin: e.repMin ?? 8,
+          repMax: e.repMax ?? 12,
+          startKg: null,
+          restSec: null,
+          supersetWithNext: false,
+          optional: false,
+        };
+        const r = recommendFor(item, ex, history, { today: localDate() });
         return { id: e.exerciseId, name: baseName(ex), trend: r.trend, kg: r.kg, bw: ex.bodyweight };
       });
     const rank = { up: 0, down: 1, hold: 2, new: 3 } as const;
     return list.sort((a, b) => rank[a.trend] - rank[b.trend]);
-  }, [session, plan, sessions]);
+  }, [session, plan, history]);
+
+  const unlocked = useMemo(() => {
+    if (!session) return [];
+    const before = milestones(
+      basePlan,
+      sessions.filter((s) => s.id !== session.id),
+    );
+    return milestones(basePlan, sessions).filter((r, i) => r.value >= r.target && before[i].value < r.target);
+  }, [basePlan, sessions, session]);
+  const chapter = useMemo(() => chapters(plan, sessions).findIndex((c) => c.at(-1)?.id === session?.id) + 1, [plan, sessions, session]);
 
   // Statistik mit Gesamtgewicht (Scheiben + Grundgewicht der Maschine)
   const totals = useMemo(() => withTotals(sessions, plan), [sessions, plan]);
@@ -75,18 +97,48 @@ export function Finish() {
   return (
     <div className="screen plain">
       <div className="scroll" style={{ padding: 0 }}>
-        <Img file={plan.finishImage} pos="center 22%" as="div" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 'calc(330px + var(--off))' }}>
-          <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 170, background: `linear-gradient(180deg, rgba(244,241,231,0) 0%, ${C.bg} 92%)` }} />
+        <Img
+          file={unlocked[0]?.file ?? plan.finishImage}
+          pos="center 22%"
+          as="div"
+          style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 'calc(330px + var(--off))' }}
+        >
+          <div
+            style={{
+              position: 'absolute',
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: 170,
+              background: `linear-gradient(180deg, rgba(244,241,231,0) 0%, ${C.bg} 92%)`,
+            }}
+          />
         </Img>
 
         <div style={{ position: 'relative', padding: 'calc(250px + var(--off)) 20px 120px', display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <span style={{ fontSize: 13, fontWeight: 600, color: C.text2 }}>{fmtDateLong(session.date)}</span>
+            <span style={{ fontSize: 13, fontWeight: 600, color: C.text2 }}>
+              {fmtDateLong(session.date)}
+              {session.short && ' · Verkürzt'}
+              {session.gymName && ' · ' + session.gymName}
+            </span>
             <h1 style={{ margin: 0, fontSize: 30, lineHeight: 1.1, fontWeight: 700, letterSpacing: -1 }}>
               {workout?.name ?? session.workoutName} {session.partial ? 'beendet' : 'erledigt'}
             </h1>
           </div>
 
+          {session.short && session.durationSec === SHORT_LIMIT && (
+            <div className="info-note">45 Minuten erreicht. Alle bestätigten Sätze sind gespeichert.</div>
+          )}
+          {(chapter > 0 || unlocked.length > 0) && (
+            <div className="next-chapter">
+              {chapter > 0 && <b>Kapitel {String(chapter).padStart(2, '0')} abgeschlossen</b>}
+              {unlocked.map((r) => (
+                <b key={r.file}>{r.title} freigeschaltet</b>
+              ))}
+              <small>{unlocked.length ? 'Wähle dein neues Titelbild unter Verlauf → Galerie.' : 'Dein Rückblick ist unter Verlauf → Zyklus bereit.'}</small>
+            </div>
+          )}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
             {[
               ['Dauer', fmtDuration(session.durationSec ?? 0)],
@@ -107,7 +159,9 @@ export function Finish() {
               <span style={{ fontSize: 15, fontWeight: 700 }}>{records.length === 1 ? 'Neuer Rekord' : `${records.length} neue Rekorde`}</span>
               {records.map((x) => (
                 <div key={x.exerciseId} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                  <span style={{ fontSize: 14, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{shortName(exById(plan, x.exerciseId))}</span>
+                  <span style={{ fontSize: 14, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {shortName(exById(plan, x.exerciseId))}
+                  </span>
                   <span className="chip" style={{ ...TONE.up, padding: '4px 10px', flexShrink: 0 }}>
                     {recordLabel(x, onMachine(x.exerciseId))}
                   </span>
@@ -125,23 +179,25 @@ export function Finish() {
                   : 'Ab der nächsten Einheit gelten wieder die vollen Sätze und die gewohnten Gewichte.'}
               </span>
             </div>
-          ) : next.length > 0 && (
-            <div className="g" style={{ borderRadius: 26, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <span style={{ fontSize: 15, fontWeight: 700 }}>Nächstes Mal</span>
-              {shown.map((x) => (
-                <div key={x.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                  <span style={{ fontSize: 14, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.name}</span>
-                  <span className="chip" style={{ ...tone[x.trend], padding: '4px 10px' }}>
-                    {arrow[x.trend]} {x.kg ? `${fmtKg(x.kg)} kg` : x.bw ? 'ohne Zusatz' : 'Gewicht wählen'}
+          ) : (
+            next.length > 0 && (
+              <div className="g" style={{ borderRadius: 26, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <span style={{ fontSize: 15, fontWeight: 700 }}>Nächstes Mal</span>
+                {shown.map((x) => (
+                  <div key={x.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                    <span style={{ fontSize: 14, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.name}</span>
+                    <span className="chip" style={{ ...tone[x.trend], padding: '4px 10px' }}>
+                      {arrow[x.trend]} {x.kg ? `${fmtKg(x.kg)} kg` : x.bw ? 'ohne Zusatz' : 'Gewicht wählen'}
+                    </span>
+                  </div>
+                ))}
+                {rest > 0 && (
+                  <span style={{ fontSize: 12, fontWeight: 500, color: C.text3 }}>
+                    + {rest} weitere {restAllHold ? 'halten' : ''}
                   </span>
-                </div>
-              ))}
-              {rest > 0 && (
-                <span style={{ fontSize: 12, fontWeight: 500, color: C.text3 }}>
-                  + {rest} weitere {restAllHold ? 'halten' : ''}
-                </span>
-              )}
-            </div>
+                )}
+              </div>
+            )
           )}
 
           {finish.changes.map((c) => {

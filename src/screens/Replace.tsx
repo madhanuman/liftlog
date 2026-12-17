@@ -3,7 +3,8 @@ import { Icon } from '../components/Icon';
 import { Redirect } from '../components/ui';
 import { Img } from '../components/Img';
 import { go } from '../state/router';
-import { getState, laterCurrent, replaceCurrent, savePlan, skipCurrent, useApp } from '../state/store';
+import { getState, laterCurrent, replaceCurrent, savePlan, skipCurrent } from '../state/store';
+import { useGym } from '../state/useGym';
 import { currentIndex, currentItem } from '../lib/active';
 import { lastPerformance, workingKg } from '../lib/progression';
 import { exById, uniqueId } from '../lib/planUtil';
@@ -16,7 +17,7 @@ import { C } from '../theme';
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
 export function Replace() {
-  const { active, plan, sessions, settings } = useApp();
+  const { active, plan, history:sessions, settings } = useGym();
   const [q, setQ] = useState('');
   const [sel, setSel] = useState<string | null>(null);
 
@@ -161,9 +162,9 @@ export function Replace() {
           >
             <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, fontWeight: 700 }}>
               <Icon name="down" size={18} />
-              Später machen
+              Gerät besetzt
             </span>
-            <span style={{ fontSize: 12, fontWeight: 500, color: C.text2, lineHeight: 1.35 }}>{name} rutscht ans Ende</span>
+            <span style={{ fontSize: 12, fontWeight: 500, color: C.text2, lineHeight: 1.35 }}>Block nach hinten · Beine zuletzt</span>
           </button>
           <button
             className="g a"
@@ -179,7 +180,7 @@ export function Replace() {
         </div>
 
         <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: 10, flexShrink: 0 }}>
-          <span style={{ fontSize: 12, fontWeight: 500, color: C.text3, textAlign: 'center' }}>Beim Beenden fragen wir, ob der Wechsel in den Plan soll.</span>
+          <span style={{ fontSize: 12, fontWeight: 500, color: C.text3, textAlign: 'center' }}>{active.short ? 'Nur für diese Kurzversion.' : 'Beim Beenden fragen wir, ob der Wechsel in den Plan soll.'}</span>
           <button className="primary" disabled={!chosen} onClick={() => void take()}>
             <span className="ic">
               <Icon name="swap" size={16} sw={2.6} color={C.ink} />

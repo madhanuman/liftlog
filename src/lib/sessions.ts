@@ -73,7 +73,7 @@ export interface StrengthPoint extends SeriesPoint {
  * So zeigt das Diagramm auch Fortschritt, wenn nur die Wdh. steigen (Double Progression).
  * Die leichte Woche fehlt bewusst (bewusst unter dem Limit trainiert).
  */
-export function strengthSeries(sessions: Session[], exerciseId: string, limit = 8): StrengthPoint[] {
+export function strengthSeries(sessions: Session[], exerciseId: string, limit = 8, addedWeight = false): StrengthPoint[] {
   const out: StrengthPoint[] = [];
   for (const s of sortSessionsDesc(sessions)) {
     if (s.deload) continue;
@@ -81,7 +81,7 @@ export function strengthSeries(sessions: Session[], exerciseId: string, limit = 
     if (!e) continue;
     let best: StrengthPoint | null = null;
     for (const set of e.sets) {
-      const v = e1rm(set);
+      const v = addedWeight ? set.kg : e1rm(set);
       if (v != null && (!best || v > best.value)) best = { sessionId: s.id, date: s.date, kg: set.kg ?? 0, reps: set.reps, value: v };
     }
     if (!best) {

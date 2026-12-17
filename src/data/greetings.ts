@@ -39,9 +39,9 @@ async function ensure(): Promise<void> {
 
 /** Bei jedem Öffnen von Home ein neues Bild. */
 export function useGreetingImage(): string | null {
-  const [file, setFile] = useState<string | null>(() => pickGreeting(list, localStorage.getItem(LAST_KEY)));
+  const [file, setFile] = useState<string | null>(() => pickGreeting(list, localStorage.getItem(LAST_KEY), Math.random, new Date().getHours()));
   useEffect(() => {
-    const fn = () => setFile((f) => (f && list.includes(f) ? f : pickGreeting(list, localStorage.getItem(LAST_KEY))));
+    const fn = () => setFile((f) => (f && list.includes(f) ? f : pickGreeting(list, localStorage.getItem(LAST_KEY), Math.random, new Date().getHours())));
     listeners.add(fn);
     void ensure();
     return () => {

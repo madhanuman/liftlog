@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from 'react';
 import { go, useRoute } from './state/router';
-import { confirmFinish, getState, restEnd, useApp } from './state/store';
+import { shortLeft } from './lib/active';
+import { confirmFinish, discardWorkout, finishWorkout, getState, restEnd, useApp } from './state/store';
 import { endSound, warnSound } from './lib/sound';
 import { Home } from './screens/Home';
 import { Training } from './screens/Training';
@@ -19,10 +20,21 @@ import { ExerciseEdit, PlanList, WorkoutEdit } from './screens/PlanEditor';
 /** Läuft global: Ton 10 s vor Ende und am Ende der Pause, Rücksprung ins Training. */
 function RestWatcher() {
   useEffect(() => {
+    let expiring = false;
     let warnedFor: number | null = null;
     const t = setInterval(() => {
       const { active, settings } = getState();
       const r = active?.rest;
+      if (active?.short && shortLeft(active, Date.now()) === 0) {
+        if (!expiring) {
+          expiring = true;
+          const logged = active.items.some(it => it.logged.length);
+          void (logged ? finishWorkout() : discardWorkout())
+            .then(() => go(logged ? 'abschluss' : '', true))
+            .finally(() => { expiring = false; });
+        }
+        return;
+      }
       if (!r || r.pausedLeftMs != null) return;
       const left = r.endsAt - Date.now();
       if (left > 10_500 && warnedFor === r.startedAt) warnedFor = null;
@@ -53,6 +65,9 @@ export function App() {
 
   if (!app.ready) return <div className="screen grad" />;
   if (!app.setupDone) return <Setup />;
+  // Der Abschluss wird noch vor dem Routenwechsel gespeichert. In dieser Zeit darf
+  // z.B. die Pausenansicht keinen konkurrierenden Rücksprung ins Training auslösen.
+  if (app.finish && !app.active && ['training', 'pause', 'ersetzen', 'reihenfolge'].includes(r0)) return <Finish />;
 
   let screen: ReactNode;
   let tab = -1;
@@ -86,7 +101,7 @@ export function App() {
       else screen = <PlanList />;
       break;
     default:
-      screen = <Home />;
+      screen = <Home key={r0} />;
       tab = 0;
   }
   return (

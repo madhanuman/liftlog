@@ -28,7 +28,7 @@ export async function playNext(): Promise<void> {
   go('training');
 }
 
-export function Nav({ active }: { active: 'home' | 'verlauf' | 'einstellungen' }) {
+export function Nav({ active, onStart, empty }: { active: 'home' | 'verlauf' | 'einstellungen'; onStart?: () => Promise<void>; empty?: boolean }) {
   const { active: running } = useApp();
   return (
     <nav style={{ position: 'absolute', left: 20, right: 20, bottom: 'var(--bottom)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', zIndex: 10 }}>
@@ -49,7 +49,8 @@ export function Nav({ active }: { active: 'home' | 'verlauf' | 'einstellungen' }
       <button
         className="a"
         aria-label={running ? 'Training fortsetzen' : 'Nächste Einheit starten'}
-        onClick={() => void playNext()}
+        disabled={empty}
+        onClick={() => void (onStart ?? playNext)()}
         style={{ width: 58, height: 58, borderRadius: 999, background: C.lime, display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 8px 30px rgba(14,26,20,.12)' }}
       >
         <PlayIcon />

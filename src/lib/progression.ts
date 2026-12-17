@@ -144,9 +144,9 @@ export function recentPerformances(sessions: Session[], exercise: string | Exerc
     if (newer && isBreak(s, newer)) broke = true;
     newer = s;
     if (s.deload) continue;
-    const e = s.entries.find((en) => en.exerciseId === exerciseId && en.sets.length > 0);
+    const e = s.entries.find((en) => en.exerciseId === exerciseId && en.sets.some(set => !set.excluded));
     if (!e) continue;
-    out.push({ date: s.date, sessionId: s.id, sets: onMachine(e.sets, e), plannedSets: e.plannedSets, repMin: e.repMin, repMax: e.repMax, ...(broke ? { beforeBreak: true } : {}) });
+    out.push({ date: s.date, sessionId: s.id, sets: onMachine(e.sets.filter(set => !set.excluded), e), plannedSets: e.plannedSets, repMin: e.repMin, repMax: e.repMax, ...(broke ? { beforeBreak: true } : {}) });
     if (out.length >= n) break;
   }
   return out;
@@ -314,4 +314,13 @@ export function summarize(trends: Trend[]): TrendSummary {
     else s.fresh++;
   }
   return s;
+}
+
+/** Exakte Schwelle im letzten Satz. Keine Hochrechnung bei gemischten Gewichten. */
+export function liveGoal(logged: SetLog[], kg: number | null, range: Range, step: number) {
+  if (logged.length !== range.sets - 1 || logged.some(s => s.excluded || (s.kg ?? 0) !== (kg ?? 0))) return null;
+  for (let n = range.repMin; n <= range.repMax; n++) {
+    if (assess([...logged, { kg, reps: n }], range)?.trend === 'up') return { reps: n, next: roundKg((kg ?? 0) + step) };
+  }
+  return null;
 }

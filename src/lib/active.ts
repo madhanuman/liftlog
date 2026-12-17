@@ -1,4 +1,5 @@
 import type { Entry, Exercise, Plan, PlanItem, Session, SetLog, Workout } from '../types';
+import { isLeg, SHORT_LIMIT } from './program';
 import { deloadSets, recommendFor, type RecOptions, type Trend } from './progression';
 
 export type ItemStatus = 'todo' | 'done' | 'skipped';
@@ -29,9 +30,15 @@ export interface RestState {
   endsAt: number;
   durationSec: number;
   pausedLeftMs: number | null;
+  pausedAt?: number;
+  frozenMs?: number;
 }
 
 export interface ActiveSession {
+  short?: boolean;
+  gymId?: string;
+  gymName?: string;
+  restMs?: number;
   id: string;
   workoutId: string;
   workoutName: string;
@@ -52,7 +59,14 @@ export function buildTargets(item: PlanItem, ex: Exercise, sessions: Session[], 
   return { targets: rec.targets.map((reps) => ({ kg: rec.kg, reps })), trend: rec.trend };
 }
 
-export function startSession(workout: Workout, plan: Plan, sessions: Session[], now: number, date: string, opts: { deload?: boolean } = {}): ActiveSession {
+export function startSession(
+  workout: Workout,
+  plan: Plan,
+  sessions: Session[],
+  now: number,
+  date: string,
+  opts: { deload?: boolean; short?: boolean } = {},
+): ActiveSession {
   const keyOf = (i: number) => `k${i}`;
   const deload = !!opts.deload;
   const items: ActiveItem[] = workout.items.map((it, i) => {
@@ -78,6 +92,7 @@ export function startSession(workout: Workout, plan: Plan, sessions: Session[], 
     };
   });
   return {
+    ...(opts.short ? { short: true } : {}),
     id: `s-${now.toString(36)}`,
     workoutId: workout.id,
     workoutName: workout.name,
@@ -184,19 +199,50 @@ export function skipItem(s: ActiveSession, key: string): { session: ActiveSessio
   return { session: { ...s, items, current, rest: null }, finished: current == null };
 }
 
-/** «Später machen»: ans Ende schieben. */
-export function moveToEnd(s: ActiveSession, key: string): ActiveSession {
+/** «Besetzt»: den ganzen Block vor die Beine schieben. Offene Supersatzpartner bleiben zusammen. */
+export function moveToEnd(s: ActiveSession, key: string, plan?: Plan): ActiveSession {
   const i = s.items.findIndex((x) => x.key === key);
   if (i < 0) return s;
-  const items = [...s.items];
-  const [it] = items.splice(i, 1);
-  items.push(it);
-  let current = s.current;
-  if (current === key) {
-    const nxt = items.slice(i).find(remaining) ?? items.find(remaining);
-    current = nxt?.key ?? null;
+  const leg = (it: ActiveItem) => isLeg(plan?.exercises.find((e) => e.id === it.exerciseId)?.muscle);
+  const items = s.items.map((it, j) => (pairedWithNext(s.items, j) && leg(it) !== leg(s.items[j + 1]) ? { ...it, pairKey: null } : it));
+  const first = pairedWithPrev(items, i) && remaining(items[i - 1]) ? i - 1 : i;
+  const group = items.splice(first, pairedWithNext(items, first) && remaining(items[first + 1]) ? 2 : 1);
+  const at = group.some(leg) ? -1 : items.findIndex((it) => remaining(it) && leg(it));
+  items.splice(at < 0 ? items.length : at, 0, ...group);
+  return { ...s, items, current: items.find(remaining)?.key ?? null, rest: null };
+}
+
+export function elapsedRest(s: ActiveSession, now: number) {
+  const r = s.rest;
+  if (!r) return s.restMs ?? 0;
+  const stop = r.pausedLeftMs == null ? Math.min(now, r.endsAt) : (r.pausedAt ?? now);
+  return (s.restMs ?? 0) + Math.max(0, stop - r.startedAt - (r.frozenMs ?? 0));
+}
+
+export function shortLeft(s: ActiveSession, now: number) {
+  return s.short ? Math.max(0, s.startedAt + SHORT_LIMIT * 1000 - now) : Infinity;
+}
+
+/** Restzeit neu berechnen, sobald ein Satz geloggt, die Pause verlängert oder die Reihenfolge geändert wird. */
+export function remainingTime(s: ActiveSession, now: number, defaultRest: number) {
+  let sec = s.rest ? restLeftMs(s.rest, now) / 1000 : 0;
+  let blocks = 0,
+    finalRest = 0;
+  for (let i = 0; i < s.items.length; i++) {
+    const a = s.items[i],
+      b = pairedWithNext(s.items, i) ? s.items[i + 1] : undefined;
+    const n = remaining(a) ? a.sets - a.logged.length : 0;
+    const m = b && remaining(b) ? b.sets - b.logged.length : 0;
+    if (n + m) {
+      const ra = restOf(s.items, i, defaultRest),
+        rb = b ? restOf(s.items, i + 1, defaultRest) : ra;
+      sec += (n + m) * 45 + Math.max(0, n - m) * ra + m * rb;
+      finalRest = n > m ? ra : rb;
+      blocks++;
+    }
+    if (b) i++;
   }
-  return { ...s, items, current, rest: null };
+  return Math.max(0, sec + Math.max(0, blocks - 1) * 90 - finalRest);
 }
 
 export function isFixed(s: ActiveSession, it: ActiveItem): boolean {
@@ -275,9 +321,15 @@ export function adjustRest(r: RestState, deltaSec: number, now: number): RestSta
   return { ...r, endsAt: now + nextLeft, durationSec };
 }
 
+/** Auch Verlängern und Fortsetzen einer Pause respektieren den festen Trainingsschluss. */
+export function limitRest(s: ActiveSession, r: RestState, now: number) {
+  const excess = restLeftMs(r, now) - shortLeft(s, now);
+  return excess > 0 ? adjustRest(r, -excess / 1000, now) : r;
+}
+
 export function toggleRestPause(r: RestState, now: number): RestState {
-  if (r.pausedLeftMs != null) return { ...r, endsAt: now + r.pausedLeftMs, pausedLeftMs: null };
-  return { ...r, pausedLeftMs: restLeftMs(r, now) };
+  if (r.pausedLeftMs != null) return { ...r, frozenMs: (r.frozenMs ?? 0) + now - (r.pausedAt ?? now), endsAt: now + r.pausedLeftMs, pausedLeftMs: null };
+  return { ...r, pausedLeftMs: restLeftMs(r, now), pausedAt: now };
 }
 
 export function isFinishedAll(s: ActiveSession): boolean {
@@ -286,6 +338,8 @@ export function isFinishedAll(s: ActiveSession): boolean {
 
 /** Abgeschlossene Einheit für die Historie. */
 export function toSession(s: ActiveSession, now: number): Session {
+  const updatedAt = new Date(now).toISOString();
+  if (s.short) now = Math.min(now, s.startedAt + SHORT_LIMIT * 1000);
   const entries: Entry[] = [];
   for (const it of s.items) {
     if (it.logged.length) {
@@ -297,6 +351,9 @@ export function toSession(s: ActiveSession, now: number): Session {
   const doneSlots = new Set(s.items.filter((x) => x.logged.length).map((x) => x.slot));
   return {
     id: s.id,
+    ...(s.short ? { short: true } : {}),
+    ...(s.gymId ? { gymId: s.gymId, gymName: s.gymName } : {}),
+    ...(s.restMs != null || s.rest ? { restMs: elapsedRest(s, now) } : {}),
     date: s.date,
     workoutId: s.workoutId,
     workoutName: s.workoutName,
@@ -306,7 +363,7 @@ export function toSession(s: ActiveSession, now: number): Session {
     partial: doneSlots.size < s.slotCount,
     plannedCount: s.slotCount,
     entries,
-    updatedAt: new Date(now).toISOString(),
+    updatedAt,
     ...(s.deload ? { deload: true } : {}),
   };
 }
@@ -318,6 +375,7 @@ export type Change =
 
 /** Abweichungen vom Plan, für «Nur heute / Im Plan speichern». */
 export function detectChanges(s: ActiveSession, workout: Workout): Change[] {
+  if (s.short || s.items.some((it) => it.planExerciseId !== workout.items[it.slot]?.exerciseId)) return [];
   const out: Change[] = [];
   for (let slot = 0; slot < workout.items.length; slot++) {
     const its = s.items.filter((x) => x.slot === slot);

@@ -51,6 +51,9 @@ export interface Plan {
 }
 
 export interface SetLog {
+  /** Bleibt im Log und Volumen, zählt nicht für Empfehlungen und Rekorde. */
+  excluded?: boolean;
+  loggedAt?: number;
   kg: number | null;
   reps: number;
 }
@@ -68,6 +71,10 @@ export interface Entry {
 }
 
 export interface Session {
+  short?: boolean;
+  gymId?: string;
+  gymName?: string;
+  restMs?: number;
   id: string;
   date: string; // YYYY-MM-DD (lokal)
   workoutId: string;
@@ -83,7 +90,15 @@ export interface Session {
   deload?: boolean;
 }
 
+export interface Gym {
+  id: string;
+  name: string;
+  machines: Record<string, { baseKg: number; stepKg: number; ratio: number }>;
+}
 export interface Settings {
+  gyms?: Gym[];
+  gymId?: string;
+  wallpaper?: string | null;
   userName: string;
   autoRest: boolean;
   sound: boolean;

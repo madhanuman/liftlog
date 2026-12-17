@@ -8,6 +8,7 @@ import { Redirect, useNow } from '../components/ui';
 import { go } from '../state/router';
 import { reorderActive, useApp } from '../state/store';
 import { isFixed, type ActiveItem } from '../lib/active';
+import { isLeg } from '../lib/program';
 import { exById } from '../lib/planUtil';
 import { baseName, fmtClock, fmtKg, repRange } from '../lib/format';
 import type { Plan } from '../types';
@@ -78,8 +79,14 @@ export function Order() {
   const byKey = new Map(active.items.map((x) => [x.key, x]));
   const open = order.map((k) => byKey.get(k)).filter((x): x is ActiveItem => !!x);
 
+  const leg = (key: string) => isLeg(plan.exercises.find(e=>e.id===byKey.get(key)?.exerciseId)?.muscle);
+  const canMove = (d: number) => {
+    if (!sel) return false;
+    const other = order[order.indexOf(sel)+d];
+    return !!other && leg(other)===leg(sel);
+  };
   const move = (d: number) => {
-    if (!sel) return;
+    if (!sel || !canMove(d)) return;
     const i = order.indexOf(sel);
     const j = i + d;
     if (i < 0 || j < 0 || j >= order.length) return;
@@ -89,7 +96,7 @@ export function Order() {
   const onDragEnd = (e: DragEndEvent) => {
     const { active: a, over } = e;
     setSel(String(a.id));
-    if (!over || a.id === over.id) return;
+    if (!over || a.id === over.id || leg(String(a.id))!==leg(String(over.id))) return;
     setOrder((o) => arrayMove(o, o.indexOf(String(a.id)), o.indexOf(String(over.id))));
   };
 
@@ -112,7 +119,7 @@ export function Order() {
 
         <h1 style={{ margin: '22px 0 6px', fontSize: 30, lineHeight: 1.12, fontWeight: 700, letterSpacing: -1 }}>Reihenfolge</h1>
         <p style={{ margin: '0 0 18px', fontSize: 14, fontWeight: 500, color: C.text2, lineHeight: 1.45 }}>
-          Tippe eine Übung an und schieb sie nach vorne oder hinten. Erledigtes bleibt, wo es ist.
+          Tippe eine Übung an und schieb sie nach vorne oder hinten. Erledigtes bleibt, wo es ist. Beine bleiben am Schluss.
         </p>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -167,10 +174,10 @@ export function Order() {
 
       <div className="bottom" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <div className="g" style={{ display: 'flex', gap: 4, padding: 6, borderRadius: 999, boxShadow: '0 8px 30px rgba(14,26,20,.08)' }}>
-          <button className="cb" onClick={() => move(-1)} disabled={!sel} aria-label="Ausgewählte Übung nach vorne" style={{ width: 52, height: 52, border: 0, background: 'rgba(14,26,20,.06)' }}>
+          <button className="cb" onClick={() => move(-1)} disabled={!canMove(-1)} aria-label="Ausgewählte Übung nach vorne" style={{ width: 52, height: 52, border: 0, background: 'rgba(14,26,20,.06)' }}>
             <Icon name="up" sw={2.2} />
           </button>
-          <button className="cb" onClick={() => move(1)} disabled={!sel} aria-label="Ausgewählte Übung nach hinten" style={{ width: 52, height: 52, border: 0, background: 'rgba(14,26,20,.06)' }}>
+          <button className="cb" onClick={() => move(1)} disabled={!canMove(1)} aria-label="Ausgewählte Übung nach hinten" style={{ width: 52, height: 52, border: 0, background: 'rgba(14,26,20,.06)' }}>
             <Icon name="down" sw={2.2} />
           </button>
         </div>

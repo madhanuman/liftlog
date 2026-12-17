@@ -4,7 +4,7 @@ import { Icon, PauseIcon, PlayIcon } from '../components/Icon';
 import { Img } from '../components/Img';
 import { go } from '../state/router';
 import { restAdjust, restEnd, restToggle, updateSettings, useApp } from '../state/store';
-import { currentIndex, currentItem, restLeftMs } from '../lib/active';
+import { currentIndex, currentItem, restLeftMs, shortLeft } from '../lib/active';
 import { exById } from '../lib/planUtil';
 import { fmtClock, fmtKg, fmtRest, fmtTime, fmtTimer, shortName } from '../lib/format';
 import { unlockAudio } from '../lib/sound';
@@ -21,7 +21,7 @@ export function Pause() {
   if (!active?.rest) return <div className="screen plain" />;
   const it = currentItem(active);
   const idx = currentIndex(active);
-  const left = restLeftMs(active.rest, now) / 1000;
+  const left = Math.min(shortLeft(active,now), restLeftMs(active.rest, now)) / 1000;
   const paused = active.rest.pausedLeftMs != null;
   const progress = Math.min(100, Math.max(0, (1 - left / active.rest.durationSec) * 100));
   const ex = it ? exById(plan, it.exerciseId) : null;
@@ -45,7 +45,7 @@ export function Pause() {
           <Icon name="back" />
         </button>
         <span className="chip g" style={{ height: 44, boxSizing: 'border-box', padding: '0 16px', fontSize: 14 }}>
-          {active.workoutName} · {fmtClock((now - active.startedAt) / 1000)}
+          {active.short ? 'Verkürzt' : active.workoutName} · {fmtClock((now - active.startedAt) / 1000)}
         </span>
         <button
           className="cb g a"
@@ -95,7 +95,7 @@ export function Pause() {
           <div style={{ width: `${progress}%`, height: '100%', borderRadius: 99, background: C.ink, transition: 'width .25s linear' }} />
         </div>
         <span style={{ fontSize: 15, fontWeight: 700, marginTop: 2 }}>{paused ? 'angehalten' : `weiter um ${fmtTime(active.rest.endsAt)}`}</span>
-        <span style={{ fontSize: 12, fontWeight: 500, color: C.text3 }}>von {fmtRest(active.rest.durationSec)}</span>
+        <span style={{ fontSize: 12, fontWeight: 500, color: C.text3 }}>von {fmtRest(active.rest.durationSec)}{active.short && ` · noch ${fmtTimer(shortLeft(active,now)/1000)} bis zum Limit`}</span>
       </div>
 
       <div style={{ position: 'absolute', left: 20, right: 20, bottom: 'var(--bottom)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12 }}>

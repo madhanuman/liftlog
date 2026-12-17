@@ -55,3 +55,90 @@ test('läuft offline (Service Worker)', async ({ page, context }) => {
   await expect(page.getByRole('heading', { name: /Hey Sakin/ })).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('Verkürzt übernimmt die gewählte Einheit und sichert nach 45 Minuten genau einmal', async ({ page }) => {
+  const errors = watchErrors(page);
+  await startFresh(page);
+  await page.getByRole('button', { name: 'Ganzkörper B', exact: true }).click();
+  await page.getByRole('button', { name: 'Verkürzt' }).click();
+  await expect(page.getByText(/5 Übungen · ca. 30 Min/)).toBeVisible();
+  await page.getByRole('button', { name: 'Nächste Einheit starten' }).click();
+  await page.getByRole('button', { name: 'Satz 1 erledigt' }).click();
+  await expect(page.getByRole('timer')).toBeVisible();
+
+  // Die im Hintergrund verstrichene Zeit ohne Wartezeit simulieren.
+  await page.clock.setFixedTime(new Date(Date.now() + 46 * 60_000));
+  await page.reload();
+  await expect(page).toHaveURL(/#\/abschluss/);
+  await expect(page.getByRole('heading', { name: /Ganzkörper B beendet/ })).toBeVisible();
+  await expect(page.getByText(/45 Minuten erreicht/)).toBeVisible();
+  await page.getByRole('button', { name: 'Fertig' }).click();
+  await expect(page.getByText(/8 Übungen · ca./)).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Training starten' })).toBeVisible();
+  const saved = await page.evaluate(
+    () =>
+      new Promise<{ durationSec: number; plannedCount: number; entries: unknown[] }[]>((resolve) => {
+        const req = indexedDB.open('liftlog');
+        req.onsuccess = () => {
+          const read = req.result.transaction('sessions').objectStore('sessions').getAll();
+          read.onsuccess = () => {
+            req.result.close();
+            resolve(read.result.filter((s) => s.short));
+          };
+        };
+      }),
+  );
+  expect(saved).toHaveLength(1);
+  expect(saved[0]).toMatchObject({ durationSec: 2700, plannedCount: 5 });
+  expect(saved[0].entries).toHaveLength(1);
+  expect(errors).toEqual([]);
+});
+
+test('Kurzlink, Vorschau und leeres Training nach Zeitlimit', async ({ page }) => {
+  await startFresh(page);
+  await page.goto('./#/kurz');
+  await page.getByRole('button', { name: /Vorschau/ }).click();
+  await expect(page.getByText(/bestätigten Sätze/)).toBeVisible();
+  await page.getByRole('button', { name: 'Jetzt starten' }).click();
+  await expect(page.getByText(/Übung 1 von 5/)).toBeVisible();
+  await page.clock.setFixedTime(new Date(Date.now() + 46 * 60_000));
+  await expect(page.getByRole('button', { name: 'Training starten' })).toBeVisible();
+  await expect(page.getByText(/8 Übungen · ca./)).toBeVisible();
+});
+
+test('Gym anlegen, Gerät einstellen und nach Neustart zurückwechseln', async ({ page }) => {
+  await startFresh(page);
+  await page.getByRole('button', { name: 'Einstellungen' }).click();
+  await page.getByRole('button', { name: /Gym wechseln/ }).click();
+  await page.getByLabel('Neues Gym').fill('Gym West');
+  await page.getByRole('button', { name: 'Anlegen' }).click();
+  await page.getByLabel('Schritt · kg').fill('1.5');
+  await page.getByRole('button', { name: 'Gerät speichern' }).click();
+  await expect(page.getByText('Meine Gyms')).toHaveCount(0);
+  await page.reload();
+  await page.getByRole('button', { name: /Gym West/ }).click();
+  await expect(page.getByLabel('Schritt · kg')).toHaveValue('1.5');
+  await page.getByLabel('Aktives Gym').selectOption({ label: 'Stammgym' });
+  await expect(page.getByRole('button', { name: /Stammgym im Plan/ })).toBeVisible();
+});
+
+test('kurzes Training bis zum Beinsatz, Abschluss und Verlauf', async ({ page }) => {
+  await startFresh(page);
+  await page.getByRole('button', { name: 'Ganzkörper A', exact: true }).click();
+  await page.getByRole('button', { name: 'Verkürzt' }).click();
+  await page.getByRole('button', { name: 'Training starten' }).click();
+  for (const [index, n] of [1, 2, 1, 2, 1, 1, 2, 2, 1].entries()) {
+    if (index === 8) await expect(page.getByRole('heading', { name: /Beinpresse/ })).toBeVisible();
+    await page.getByRole('button', { name: 'Satz ' + n + ' erledigt' }).click();
+    if ([0, 1, 2, 3, 5, 7].includes(index)) await page.getByRole('button', { name: 'Pause überspringen' }).click();
+  }
+  await expect(page.getByRole('heading', { name: 'Ganzkörper A erledigt' })).toBeVisible();
+  await expect(page.getByText('Im Plan speichern')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Fertig' }).click();
+  await page.getByRole('button', { name: 'Verlauf' }).click();
+  await page.getByRole('button', { name: 'Zyklus', exact: true }).click();
+  await expect(page.getByText('Direkte Sätze')).toBeVisible();
+  await page.getByRole('button', { name: 'Galerie' }).click();
+  await expect(page.getByText('Titelbilder', { exact: true })).toBeVisible();
+});

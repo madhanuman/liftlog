@@ -39,9 +39,9 @@ export function stampBaseKg(session: Session, plan: Pick<Plan, 'exercises'>): Se
   let changed = false;
   const entries = session.entries.map((e) => {
     const ex = byId.get(e.exerciseId);
-    if (!ex || ex.bodyweight || ex.baseKg == null || !e.sets.length) return e;
+    if (!ex || ex.bodyweight || (ex.baseKg == null && !session.gymId) || !e.sets.length) return e;
     changed = true;
-    return { ...e, baseKg: ex.baseKg };
+    return { ...e, baseKg: ex.baseKg ?? 0 };
   });
   return changed ? { ...session, entries } : session;
 }

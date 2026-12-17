@@ -1,13 +1,19 @@
+import { useGym } from '../state/useGym';
+import { challengeReps } from '../lib/records';
+import { currentBaseKg, withTotals } from '../lib/machine';
+import { milestones } from '../lib/story';
+import { shortWorkout } from '../lib/program';
+import { deloadSets, recommendFor } from '../lib/progression';
 import { useMemo, useState } from 'react';
-import { BackupChip, Nav, Sheet, SheetHead, useConfirm, useNow } from '../components/ui';
+import { BackupChip, Nav, Seg, Sheet, SheetHead, useConfirm, useNow } from '../components/ui';
 import { Icon, PlayIcon } from '../components/Icon';
 import { Img } from '../components/Img';
 import { useGreetingImage } from '../data/greetings';
 import { go } from '../state/router';
-import { discardWorkout, endDeload, skipOptionalInCycle, snoozeDeload, startDeload, startWorkout, useApp } from '../state/store';
+import { discardWorkout, endDeload, skipOptionalInCycle, snoozeDeload, startDeload, startWorkout } from '../state/store';
 import { nextWorkoutId, plannedCount, doneEntries, sessionsThisWeek, sortSessionsDesc } from '../lib/sessions';
 import { estimateMinutes, exById, workoutLook, workoutSummary } from '../lib/planUtil';
-import { fmtClock, fmtDateRel, fmtDateShort, localDate, shortName } from '../lib/format';
+import { fmtKg, fmtClock, fmtDateRel, fmtDateShort, localDate, shortName } from '../lib/format';
 import { daysSinceTraining, STALL_SESSIONS } from '../lib/progression';
 import { deloadActive, deloadAdvice, type DeloadAdvice } from '../lib/deload';
 import { currentIndex } from '../lib/active';
@@ -19,29 +25,54 @@ function adviceText(a: DeloadAdvice, plan: Plan): string {
   const tail = 'Eine Woche mit halben Sätzen bei gleichem Gewicht';
   if (a.reason === 'weeks') return `Seit ${a.weeks} Wochen trainierst du ohne Pause. ${tail} gibt Muskeln und Gelenken Zeit, sich zu erholen.`;
   const names = a.exerciseIds.map((id) => shortName(exById(plan, id)));
-  const who = names.length > 3 ? `${names.slice(0, 2).join(', ')} und ${names.length - 2} weitere Übungen` : `${names.slice(0, -1).join(', ')} und ${names[names.length - 1]}`;
+  const who =
+    names.length > 3
+      ? `${names.slice(0, 2).join(', ')} und ${names.length - 2} weitere Übungen`
+      : `${names.slice(0, -1).join(', ')} und ${names[names.length - 1]}`;
   return `${who} stehen seit ${STALL_SESSIONS} Einheiten still. ${tail} bringt meist wieder Schwung.`;
 }
 
 export function Home() {
-  const app = useApp();
-  const greet = useGreetingImage();
-  const { plan, sessions, settings, active } = app;
+  const { basePlan, plan, sessions, settings, active, history, gym } = useGym();
+  const random = useGreetingImage();
+  const rewards = useMemo(() => milestones(basePlan, sessions), [basePlan, sessions]);
+  const greet = rewards.find((r) => r.file === settings.wallpaper && r.value >= r.target)?.file ?? random;
+  const [mode, setMode] = useState<'full' | 'short'>(() => (location.hash === '#/kurz' ? 'short' : 'full'));
+  const [preview, setPreview] = useState(false);
   const now = useNow(active ? 1000 : 60_000);
   const nextId = nextWorkoutId(plan, sessions, settings.cycleSkipAfter);
   const [picked, setPicked] = useState<string | null>(null);
   const [freeOpen, setFreeOpen] = useState(false);
   const [confirmNode, ask] = useConfirm();
 
-  const heroId = active ? active.workoutId : picked ?? nextId;
+  const heroId = active ? active.workoutId : (picked ?? nextId);
   const hero = plan.workouts.find((w) => w.id === heroId) ?? plan.workouts[0];
   const today = localDate(new Date(now));
-  const summary = useMemo(() => (hero ? workoutSummary(plan, hero, sessions, today) : null), [plan, hero, sessions, today]);
-  const gap = daysSinceTraining(sessions, today);
+
+  const gap = daysSinceTraining(history, today);
   const deloadOn = deloadActive(settings, today);
   const lightHero = active ? !!active.deload : deloadOn;
+  const short = active ? !!active.short : mode === 'short';
+  const selected = useMemo(
+    () => (short && hero ? shortWorkout(hero, plan, sessions, settings.defaultRestSec, lightHero) : hero),
+    [short, hero, plan, sessions, settings.defaultRestSec, lightHero],
+  );
+  const summary = useMemo(() => (selected ? workoutSummary(plan, selected, history, today) : null), [plan, selected, history, today]);
+  const minutes = selected ? estimateMinutes(selected, settings.defaultRestSec, lightHero) : 0;
+  const challenge = useMemo(() => {
+    if (!preview || !selected || lightHero) return null;
+    const totals = withTotals(history, plan);
+    for (const it of selected.items) {
+      const ex = exById(plan, it.exerciseId);
+      const rec = recommendFor(it, ex, history, { today });
+      if (!rec.last || rec.reason === 'comeback' || rec.trend === 'down') continue;
+      const reps = challengeReps(totals, ex.id, (rec.kg ?? 0) + currentBaseKg(ex), it.repMin, it.repMax);
+      if (reps) return { name: shortName(ex), reps, kg: rec.kg };
+    }
+    return null;
+  }, [preview, selected, lightHero, history, plan, today]);
   const training = !!active;
-  const advice = useMemo(() => (training ? null : deloadAdvice(plan, sessions, settings, today)), [training, plan, sessions, settings, today]);
+  const advice = useMemo(() => (training ? null : deloadAdvice(plan, history, settings, today)), [training, plan, history, settings, today]);
   const cycle = plan.cycle.map((id) => plan.workouts.find((w) => w.id === id)).filter((w): w is Workout => !!w);
   const last = sortSessionsDesc(sessions)[0];
   const lastWorkout = last && plan.workouts.find((w) => w.id === last.workoutId);
@@ -56,14 +87,19 @@ export function Home() {
       return;
     }
     if (!hero) return;
-    await startWorkout(hero.id);
+    await startWorkout(hero.id, short);
     go('training');
   };
 
   const pick = async (id: string) => {
     if (active && id !== active.workoutId) {
       const w = plan.workouts.find((x) => x.id === id);
-      const ok = await ask({ title: 'Training läuft noch', text: `${active.workoutName} verwerfen und ${w?.name ?? ''} wählen? Bereits geloggte Sätze gehen verloren.`, ok: 'Verwerfen', danger: true });
+      const ok = await ask({
+        title: 'Training läuft noch',
+        text: `${active.workoutName} verwerfen und ${w?.name ?? ''} wählen? Bereits geloggte Sätze gehen verloren.`,
+        ok: 'Verwerfen',
+        danger: true,
+      });
       if (!ok) return;
       await discardWorkout();
     }
@@ -79,7 +115,7 @@ export function Home() {
   const heroMeta = active
     ? `Übung ${Math.max(1, currentIndex(active) + 1)} von ${active.items.length} · ${fmtClock((now - active.startedAt) / 1000)}`
     : hero
-      ? `${hero.items.length} Übungen · ca. ${estimateMinutes(hero, settings.defaultRestSec, lightHero)} Min`
+      ? `${selected.items.length} Übungen · ca. ${minutes} Min`
       : '';
 
   const week = sessionsThisWeek(sessions, new Date(now));
@@ -90,18 +126,50 @@ export function Home() {
   return (
     <div className="screen grad">
       <div className="scroll">
-        <div style={greet ? { position: 'relative', margin: 'calc(-1 * var(--top)) -20px 0', padding: 'var(--top) 20px 0', height: 300, boxSizing: 'content-box' } : undefined}>
+        <div
+          style={
+            greet
+              ? {
+                  position: 'relative',
+                  margin: 'calc(-1 * var(--top)) -20px 0',
+                  padding: 'var(--top) 20px 0',
+                  height: 'clamp(165px, 26dvh, 288px)',
+                  boxSizing: 'content-box',
+                }
+              : undefined
+          }
+        >
           {greet && (
             <Img
               file={greet}
               pos="center 28%"
               as="div"
               plain
-              style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 'calc(var(--top) + 360px)', WebkitMaskImage: 'linear-gradient(180deg, #000 0%, #000 62%, transparent 97%)', maskImage: 'linear-gradient(180deg, #000 0%, #000 62%, transparent 97%)' }}
+              style={{
+                position: 'absolute',
+                left: 0,
+                right: 0,
+                top: 0,
+                height: 'calc(100% + 48px)',
+                WebkitMaskImage: 'linear-gradient(180deg, #000 0%, #000 62%, transparent 97%)',
+                maskImage: 'linear-gradient(180deg, #000 0%, #000 62%, transparent 97%)',
+              }}
             />
           )}
           <div style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <div className="g" style={{ width: 44, height: 44, borderRadius: 999, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 16 }}>
+            <div
+              className="g"
+              style={{
+                width: 44,
+                height: 44,
+                borderRadius: 999,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontWeight: 700,
+                fontSize: 16,
+              }}
+            >
               {(settings.userName || 'S').slice(0, 1).toUpperCase()}
             </div>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -110,46 +178,90 @@ export function Home() {
           </div>
         </div>
 
-        <h1 style={{ position: 'relative', margin: '20px 0 20px', fontSize: 30, lineHeight: 1.12, fontWeight: 600, letterSpacing: -1 }}>
+        <h1 className="hello">
           Hey {settings.userName}
-          <br />
-          <span style={{ color: C.text3 }}>{active ? `${active.workoutName} läuft noch` : hero ? (hero.id === nextId ? `heute ist ${hero.name} dran` : `heute machst du ${hero.name}`) : 'leg einen Plan an'}</span>
+          <span>{gym?.name ?? (active ? 'Im Training' : 'Dein Training')}</span>
         </h1>
 
-        {hero && (
-          <div className="g" style={{ position: 'relative', borderRadius: 28, padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <Img file={hero.image} focus={hero.focus} style={{ width: 64, height: 64, borderRadius: 20, flexShrink: 0 }} />
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, flexGrow: 1 }}>
-                <span style={{ fontSize: 12, fontWeight: 600, color: C.text2 }}>{heroLabel}</span>
-                <span style={{ fontSize: 22, fontWeight: 700, letterSpacing: -0.6, lineHeight: 1.1 }}>{hero.name}</span>
-                <span style={{ fontSize: 13, fontWeight: 500, color: C.text2 }}>{heroMeta}</span>
+        {hero && selected && (
+          <div className="g plan-card">
+            <div className="hero-title">
+              <Img file={hero.image} focus={hero.focus} style={{ width: 58, height: 58, borderRadius: 18, flexShrink: 0 }} />
+              <div style={{ minWidth: 0, flexGrow: 1 }}>
+                <small>{heroLabel}</small>
+                <h2>{hero.name}</h2>
               </div>
               <button
-                className="a"
-                aria-label={active ? 'Training fortsetzen' : 'Training starten'}
+                className="btn2 launch"
+                disabled={!active && !selected.items.length}
+                aria-label={active ? 'Einheit fortsetzen' : 'Training starten'}
                 onClick={() => void start()}
-                style={{ display: 'flex', alignItems: 'center', gap: 8, height: 52, padding: '0 20px 0 16px', borderRadius: 999, background: C.ink, color: C.white, fontSize: 15, fontWeight: 600, flexShrink: 0 }}
               >
-                <PlayIcon size={18} color={C.lime} />
-                {active ? 'Weiter' : 'Start'}
+                <PlayIcon size={16} color={C.ink} /> {active ? 'Weiter' : 'Start'}
               </button>
             </div>
+            {!active && (
+              <Seg
+                label="Umfang"
+                options={[
+                  { v: 'full', label: 'Komplett' },
+                  { v: 'short', label: 'Verkürzt' },
+                ]}
+                value={mode}
+                onChange={setMode}
+              />
+            )}
+            {active ? (
+              <strong>
+                {short && 'Verkürzt · '}
+                {heroMeta}
+              </strong>
+            ) : (
+              <button className="a plan-preview" onClick={() => setPreview(true)}>
+                <span>
+                  {heroMeta}
+                  {short && <small>Max. 45 Min · nur heute</small>}
+                </span>
+                <span>
+                  Vorschau <Icon name="chevron" size={15} />
+                </span>
+              </button>
+            )}
             {lightHero ? (
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                <span className="chip" style={TONE.hold}>Leichte Woche · halbe Sätze</span>
+                <span className="chip" style={TONE.hold}>
+                  Leichte Woche · halbe Sätze
+                </span>
               </div>
             ) : summary && summary.comeback > 0 ? (
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                <span className="chip" style={TONE.hold}>Wiedereinstieg nach {gap} Tagen · rund 10 % leichter</span>
+                <span className="chip" style={TONE.hold}>
+                  Wiedereinstieg nach {gap} Tagen · rund 10 % leichter
+                </span>
               </div>
             ) : (
               summary && (
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  {summary.up > 0 && <span className="chip" style={TONE.up}>↑ {summary.up} steigern</span>}
-                  {summary.down > 0 && <span className="chip" style={TONE.down}>↓ {summary.down} reduzieren</span>}
-                  {summary.hold > 0 && <span className="chip" style={TONE.hold}>{summary.hold} halten</span>}
-                  {summary.fresh > 0 && <span className="chip" style={TONE.hold}>{summary.fresh} neu</span>}
+                  {summary.up > 0 && (
+                    <span className="chip" style={TONE.up}>
+                      ↑ {summary.up} steigern
+                    </span>
+                  )}
+                  {summary.down > 0 && (
+                    <span className="chip" style={TONE.down}>
+                      ↓ {summary.down} reduzieren
+                    </span>
+                  )}
+                  {summary.hold > 0 && (
+                    <span className="chip" style={TONE.hold}>
+                      {summary.hold} halten
+                    </span>
+                  )}
+                  {summary.fresh > 0 && (
+                    <span className="chip" style={TONE.hold}>
+                      {summary.fresh} neu
+                    </span>
+                  )}
                 </div>
               )
             )}
@@ -160,7 +272,9 @@ export function Home() {
           <div className="g" style={{ marginTop: 12, borderRadius: 24, padding: '12px 12px 12px 16px', display: 'flex', alignItems: 'center', gap: 12 }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 2, flexGrow: 1, minWidth: 0 }}>
               <span style={{ fontSize: 15, fontWeight: 700 }}>Leichte Woche</span>
-              <span style={{ fontSize: 13, fontWeight: 500, color: C.text2, lineHeight: 1.35 }}>Bis {fmtDateShort(settings.deloadUntil)}: halbe Sätze, gleiches Gewicht, nicht bis ans Limit.</span>
+              <span style={{ fontSize: 13, fontWeight: 500, color: C.text2, lineHeight: 1.35 }}>
+                Bis {fmtDateShort(settings.deloadUntil)}: halbe Sätze, gleiches Gewicht, nicht bis ans Limit.
+              </span>
             </div>
             <button className="btn2" onClick={() => void stopDeload()} style={{ background: C.neutralBg, color: C.ink, flexShrink: 0 }}>
               Beenden
@@ -207,13 +321,23 @@ export function Home() {
           {cycle.map((w) => {
             const sel = w.id === hero?.id;
             return (
-              <button key={w.id} className="a" onClick={() => void pick(w.id)} aria-pressed={sel} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, color: sel ? C.ink : C.ink2 }}>
+              <button
+                key={w.id}
+                className="a"
+                onClick={() => void pick(w.id)}
+                aria-pressed={sel}
+                style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, color: sel ? C.ink : C.ink2 }}
+              >
                 {sel ? (
-                  <span style={{ width: 52, height: 52, borderRadius: 999, padding: 3, boxSizing: 'border-box', border: `3px solid ${C.ink}`, display: 'block' }}>
+                  <span
+                    style={{ width: 52, height: 52, borderRadius: 999, padding: 3, boxSizing: 'border-box', border: `3px solid ${C.ink}`, display: 'block' }}
+                  >
                     <Img file={w.image} focus={w.focus} style={{ width: '100%', height: '100%', borderRadius: 999 }} />
                   </span>
                 ) : w.optionalInCycle ? (
-                  <span style={{ width: 52, height: 52, borderRadius: 999, padding: 3, boxSizing: 'border-box', border: `2px dashed ${C.text4}`, display: 'block' }}>
+                  <span
+                    style={{ width: 52, height: 52, borderRadius: 999, padding: 3, boxSizing: 'border-box', border: `2px dashed ${C.text4}`, display: 'block' }}
+                  >
                     <Img file={w.image} focus={w.focus} style={{ width: '100%', height: '100%', borderRadius: 999, opacity: 0.7 }} />
                   </span>
                 ) : (
@@ -223,8 +347,15 @@ export function Home() {
               </button>
             );
           })}
-          <button className="a" onClick={() => setFreeOpen(true)} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, color: C.ink2 }}>
-            <span className="g" style={{ width: 52, height: 52, borderRadius: 999, display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box' }}>
+          <button
+            className="a"
+            onClick={() => setFreeOpen(true)}
+            style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, color: C.ink2 }}
+          >
+            <span
+              className="g"
+              style={{ width: 52, height: 52, borderRadius: 999, display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box' }}
+            >
               <Icon name="plus" size={22} />
             </span>
             <span style={{ fontSize: 12, fontWeight: 600 }}>Frei</span>
@@ -238,7 +369,11 @@ export function Home() {
           </span>
         </div>
         {last ? (
-          <button className="g a" onClick={() => go(`verlauf/${last.id}`)} style={{ width: '100%', borderRadius: 24, padding: '10px 14px 10px 10px', display: 'flex', alignItems: 'center', gap: 12, textAlign: 'left' }}>
+          <button
+            className="g a"
+            onClick={() => go(`verlauf/${last.id}`)}
+            style={{ width: '100%', borderRadius: 24, padding: '10px 14px 10px 10px', display: 'flex', alignItems: 'center', gap: 12, textAlign: 'left' }}
+          >
             <Img file={lastLook?.image} focus={lastLook?.focus} style={{ width: 56, height: 56, borderRadius: 18, flexShrink: 0 }} />
             <div style={{ display: 'flex', flexDirection: 'column', gap: 2, flexGrow: 1 }}>
               <span style={{ fontSize: 15, fontWeight: 700 }}>{lastWorkout?.name ?? last.workoutName}</span>
@@ -248,19 +383,77 @@ export function Home() {
             </div>
             <svg width="40" height="40" viewBox="0 0 40 40" role="img" aria-label={`${pct} Prozent erledigt`} style={{ flexShrink: 0 }}>
               <circle cx="20" cy="20" r="16" fill="none" stroke="rgba(14,26,20,.1)" strokeWidth="4" />
-              <circle cx="20" cy="20" r="16" fill="none" stroke={C.ink} strokeWidth="4" strokeLinecap="round" pathLength={100} strokeDasharray={`${pct} 100`} transform="rotate(-90 20 20)" />
+              <circle
+                cx="20"
+                cy="20"
+                r="16"
+                fill="none"
+                stroke={C.ink}
+                strokeWidth="4"
+                strokeLinecap="round"
+                pathLength={100}
+                strokeDasharray={`${pct} 100`}
+                transform="rotate(-90 20 20)"
+              />
               <text x="20" y="24" textAnchor="middle" fontSize={pct === 100 ? 9 : 10} fontWeight="700" fill={C.ink} fontFamily="Plus Jakarta Sans, sans-serif">
                 {pct}%
               </text>
             </svg>
           </button>
         ) : (
-          <div className="g" style={{ borderRadius: 24, padding: '18px 16px', fontSize: 14, fontWeight: 500, color: C.text2 }}>Noch keine Einheit geloggt. Tipp auf Start.</div>
+          <div className="g" style={{ borderRadius: 24, padding: '18px 16px', fontSize: 14, fontWeight: 500, color: C.text2 }}>
+            Noch keine Einheit geloggt. Tipp auf Start.
+          </div>
         )}
       </div>
 
-      <Nav active="home" />
+      <Nav active="home" onStart={start} empty={!active && !selected?.items.length} />
 
+      {preview && selected && (
+        <Sheet label="Trainingsvorschau" onClose={() => setPreview(false)}>
+          <SheetHead title={selected.name} kicker={`${short ? 'Verkürzt' : 'Komplett'} · ca. ${minutes} Min`} onClose={() => setPreview(false)} />
+          <div className="preview-list">
+            {selected.items.map((it, i) => {
+              const ex = exById(plan, it.exerciseId);
+              const rec = recommendFor(it, ex, history, { today, deload: lightHero });
+              return (
+                <div key={i}>
+                  <Img file={ex.image} focus={ex.focus} style={{ width: 44, height: 44, borderRadius: 14, flexShrink: 0 }} />
+                  <div style={{ flex: 1 }}>
+                    <b>{shortName(ex)}</b>
+                    <small>
+                      {lightHero ? deloadSets(it.sets) : it.sets} × {it.repMin}–{it.repMax}
+                      {(it.supersetWithNext || selected.items[i - 1]?.supersetWithNext) && ' · Supersatz'}
+                    </small>
+                  </div>
+                  <span className="chip" style={TONE[rec.trend === 'new' ? 'hold' : rec.trend]}>
+                    {rec.trend === 'up' ? '↑ ' : rec.trend === 'down' ? '↓ ' : ''}
+                    {rec.kg ? fmtKg(rec.kg) + ' kg' : ex.bodyweight ? 'Körper' : '–'}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+          {challenge && (
+            <div className="next-chapter">
+              <small>Dein Rekordziel · optional</small>
+              <b>
+                {challenge.name} · {challenge.kg ? fmtKg(challenge.kg) + ' kg × ' : ''}
+                {challenge.reps} Wdh.
+              </b>
+            </div>
+          )}
+          {short && (
+            <small>
+              Hauptübungen zuerst. Der Zusatzblock richtet sich nach den letzten Einheiten. Beine kommen zum Schluss. Nach 45 Minuten speichert LiftLog alle
+              bestätigten Sätze und beendet das Training.
+            </small>
+          )}
+          <button className="primary" disabled={!selected.items.length} onClick={() => void start()}>
+            Jetzt starten
+          </button>
+        </Sheet>
+      )}
       {freeOpen && (
         <Sheet label="Einheit wählen" onClose={() => setFreeOpen(false)}>
           <SheetHead kicker="Frei wählen" title="Welche Einheit?" onClose={() => setFreeOpen(false)} />
@@ -273,13 +466,17 @@ export function Home() {
                   setFreeOpen(false);
                   void pick(w.id);
                 }}
-                style={w.id === hero?.id ? { background: C.white, border: `2px solid ${C.ink}` } : { background: 'rgba(255,255,255,.55)', border: '2px solid transparent' }}
+                style={
+                  w.id === hero?.id
+                    ? { background: C.white, border: `2px solid ${C.ink}` }
+                    : { background: 'rgba(255,255,255,.55)', border: '2px solid transparent' }
+                }
               >
                 <Img file={w.image} focus={w.focus} style={{ width: 56, height: 56, borderRadius: 18, flexShrink: 0 }} />
                 <span style={{ display: 'flex', flexDirection: 'column', gap: 2, flexGrow: 1, minWidth: 0 }}>
                   <span style={{ fontSize: 15, fontWeight: 700 }}>{w.name}</span>
                   <span style={{ fontSize: 13, fontWeight: 500, color: C.text2 }}>
-                    {w.items.length} Übungen · ca. {estimateMinutes(w, settings.defaultRestSec)} Min{w.id === nextId ? ' · im Zyklus dran' : ''}
+                    {w.items.length} Übungen · ca. {estimateMinutes(w, settings.defaultRestSec, lightHero)} Min{w.id === nextId ? ' · im Zyklus dran' : ''}
                   </span>
                 </span>
               </button>
