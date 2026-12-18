@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { SetFeedback } from '../components/SetFeedback';
 import { useGym } from '../state/useGym';
 import { EditableNumber, Sheet, SheetHead, useConfirm, useNow } from '../components/ui';
 import { Icon } from '../components/Icon';
@@ -31,6 +32,7 @@ export function Training() {
   const initial = (): SetLog => {
     if (!it) return { kg: null, reps: 0 };
     if (editIdx != null && it.logged[editIdx]) return it.logged[editIdx];
+    if (active?.restoredDraft) return active.restoredDraft;
     const t = it.targets[setIdx] ?? it.targets[it.targets.length - 1] ?? { kg: null, reps: it.repMin };
     const prevKg = it.logged.length ? it.logged[it.logged.length - 1].kg : t.kg;
     return { kg: prevKg, reps: t.reps };
@@ -88,6 +90,7 @@ export function Training() {
   const kgStr = fmtKg(draft.kg ?? 0);
   const kgSize = kgStr.length > 4 ? 48 : 60;
   const machineBase = currentBaseKg(ex);
+  const perDumbbell = 'perDumbbell' in ex && ex.perDumbbell === true;
 
   const setKg = (kg: number | null) => setDraft((d) => ({ ...d, kg: kg == null ? null : Math.max(0, roundKg(kg)) }));
   const setReps = (reps: number) => setDraft((d) => ({ ...d, reps: Math.max(0, Math.min(99, Math.round(reps))) }));
@@ -156,28 +159,24 @@ export function Training() {
 
   return (
     <div className="screen focus-mode">
-      {/* Spalte: das Bild wächst in den freien Platz (grosse iPhones), alles andere behält seine Höhe */}
-      <div className="scroll" style={{ paddingBottom: 112, display: 'flex', flexDirection: 'column' }}>
+      <div className="scroll">
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
           <button className="cb g a" aria-label="Zurück" onClick={() => go('', true)}>
             <Icon name="back" />
           </button>
-          {active.moment && !active.rest && now - active.moment.at < 5000 ? (
-            <span className="quick-moment" role="status">
-              <Img file={active.moment.file} pos="center 25%" />
-              {active.moment.pair ? 'Supersatz' : 'Übung'} geschafft
-            </span>
-          ) : active.rest ? (
-            <button className="chip g a" onClick={() => go('pause')} style={{ height: 44, boxSizing: 'border-box', padding: '0 16px', fontSize: 14 }}>
-              <Icon name="timer" size={16} />
-              Pause · {fmtTimer(restLeft / 1000)}
-            </button>
-          ) : (
-            <span className="chip g" style={{ height: 44, boxSizing: 'border-box', padding: '0 16px', fontSize: 14 }}>
-              <Icon name="timer" size={16} />
-              {active.short ? `Kurz · ${elapsed} / 45:00` : `${active.workoutName} · ${elapsed}`}
-            </span>
-          )}
+          <SetFeedback undo={editing ? undefined : active.undo}>
+            {active.rest ? (
+              <button className="chip g a" onClick={() => go('pause')} style={{ height: 44, boxSizing: 'border-box', padding: '0 16px', fontSize: 14 }}>
+                <Icon name="timer" size={16} />
+                Pause · {fmtTimer(restLeft / 1000)}
+              </button>
+            ) : (
+              <span className="chip g" style={{ height: 44, boxSizing: 'border-box', padding: '0 16px', fontSize: 14 }}>
+                <Icon name="timer" size={16} />
+                {active.short ? `Kurz · ${elapsed} / 45:00` : `${active.workoutName} · ${elapsed}`}
+              </span>
+            )}
+          </SetFeedback>
           <button
             className="cb g a"
             aria-label="Training beenden"
@@ -214,7 +213,7 @@ export function Training() {
           ) : (
             <>
               <button className="a" aria-label="Übungsbild vergrössern" onClick={() => setZoom(ex)}>
-                <Img file={ex.image} focus={ex.focus} pos="center 22%" style={{ width: 78, height: 94, borderRadius: 21 }} />
+                <Img file={ex.image} focus={ex.focus} pos="center 22%" style={{ borderRadius: 21 }} />
               </button>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <h1>{base}</h1>
@@ -267,7 +266,7 @@ export function Training() {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12 }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               <span style={{ fontSize: 12, fontWeight: 600, color: C.text2 }}>
-                {ex.bodyweight ? 'Zusatzgewicht · kg' : machineBase > 0 ? 'Scheiben · kg' : 'Gewicht · kg'}
+                {ex.bodyweight ? 'Zusatzgewicht · kg' : machineBase > 0 ? 'Scheiben · kg' : perDumbbell ? 'Pro Hantel · kg' : 'Gewicht · kg'}
               </span>
               <EditableNumber
                 label="Gewicht in kg"
@@ -309,7 +308,7 @@ export function Training() {
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               <span style={{ fontSize: 12, fontWeight: 600, color: C.text2 }}>Wiederholungen</span>
-              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 6, height: 60 }}>
+              <div className="reps-field" style={{ display: 'flex', alignItems: 'flex-start', gap: 6, height: 60 }}>
                 <EditableNumber
                   label="Wiederholungen"
                   value={String(draft.reps)}
@@ -383,7 +382,7 @@ export function Training() {
           </small>
         )}
         {/* Polster oben/unten für die vergrösserte Tippfläche (.hit), Position bleibt gleich */}
-        <div className="hscroll" style={{ display: 'flex', gap: 6, padding: '8px 2px', margin: '6px -2px -6px', flexShrink: 0 }}>
+        <div className="hscroll">
           {Array.from({ length: it.sets }, (_, i) => {
             const done = i < it.logged.length;
             const cur = i === setIdx;
@@ -420,6 +419,12 @@ export function Training() {
           })}
         </div>
         <div className="coach" aria-live="polite">
+          {active.moment && !active.rest && now - active.moment.at < 5000 && (
+            <span className="quick-moment" role="status">
+              <Img file={active.moment.file} pos="center 25%" />
+              {active.moment.pair ? 'Supersatz' : 'Übung'} geschafft
+            </span>
+          )}
           {goal ? (
             <>
               <b>

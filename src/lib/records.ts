@@ -1,4 +1,6 @@
-import type { Session, SetLog } from '../types';
+import { currentItem, type ActiveSession } from './active';
+import { currentBaseKg, entryBaseKg } from './machine';
+import type { Plan, Session, SetLog } from '../types';
 import { sortSessionsDesc } from './sessions';
 
 export interface PersonalRecord {
@@ -61,6 +63,27 @@ export function recordTimeline(sessions: Session[]) {
 
 export function sessionRecords(sessions: Session[], session: Session): PersonalRecord[] {
   return recordTimeline(sessions.some((s) => s.id === session.id) ? sessions : [session, ...sessions]).get(session.id) ?? [];
+}
+
+// Beim Loggen zählt auch der bisherige Bestwert aus dieser Einheit.
+export function weightRecord(active: ActiveSession, set: SetLog, sessions: Session[], plan: Plan): number | undefined {
+  const it = currentItem(active);
+  if (!it || active.deload || set.excluded || set.reps < 1 || set.kg == null) return;
+  const ex = plan.exercises.find((e) => e.id === it.exerciseId);
+  const base = currentBaseKg(ex);
+  let best = 0;
+  const total = (kg: number, baseKg: number) => Math.round((kg + baseKg) * 100) / 100;
+  const compare = (sets: SetLog[], load: number) => {
+    for (const x of sets) if (!x.excluded && x.reps > 0 && x.kg != null) best = Math.max(best, total(x.kg, load));
+  };
+  for (const s of sessions) {
+    if (s.gymId !== active.gymId || s.deload) continue;
+    for (const e of s.entries) if (e.exerciseId === it.exerciseId) compare(e.sets, entryBaseKg(e, ex));
+  }
+  if (!best) return;
+  for (const item of active.items) if (item.exerciseId === it.exerciseId) compare(item.logged, base);
+  const kg = total(set.kg, base);
+  if (kg > best) return kg;
 }
 
 /** Ein freiwilliges Rekordziel innerhalb des geplanten Bereichs, ohne Extragewicht. */

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { SetFeedback } from '../components/SetFeedback';
 import { BackupChip, PrimaryButton, Seg, Sheet, SheetHead } from '../components/ui';
 import { Img } from '../components/Img';
 import { go } from '../state/router';
@@ -36,13 +37,13 @@ function recordLabel(x: PersonalRecord, machine: boolean): string {
 }
 
 export function Finish() {
-  const { basePlan, finish, sessions, plan, settings, history } = useGym();
+  const { basePlan, active, finish, sessions, plan, settings, history } = useGym();
   const [zoom, setZoom] = useState(false);
   const session = finish ? sessions.find((s) => s.id === finish.sessionId) : null;
 
   useEffect(() => {
-    if (!finish || !session) go('', true);
-  }, [finish, session]);
+    if (!finish || !session) go(active ? 'training' : '', true);
+  }, [active, finish, session]);
 
   const next = useMemo(() => {
     if (!session) return [];
@@ -105,7 +106,7 @@ export function Finish() {
           className={session.partial ? 'finish-early' : 'finish-full'}
           pos={session.partial ? 'center 15%' : 'center top'}
           as="div"
-          style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 'calc(330px + var(--off))' }}
+          style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 'calc(354px + var(--off))' }}
         >
           <div
             style={{
@@ -123,8 +124,16 @@ export function Finish() {
           className="a"
           aria-label="Abschlussbild vergrössern"
           onClick={() => setZoom(true)}
-          style={{ position: 'relative', display: 'block', width: '100%', height: 'calc(276px + var(--off))' }}
+          style={{ position: 'relative', display: 'block', width: '100%', height: 'calc(300px + var(--off))' }}
         />
+        <div className="finish-actions">
+          {!session.partial && (
+            <span className="finish-check" aria-hidden="true">
+              ✓
+            </span>
+          )}
+          <SetFeedback undo={finish.undo} />
+        </div>
         <div style={{ position: 'relative', padding: '0 20px 120px', display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
             <span style={{ fontSize: 13, fontWeight: 600, color: C.text2 }}>

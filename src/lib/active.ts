@@ -36,7 +36,16 @@ export interface RestState {
   frozenMs?: number;
 }
 
+export interface SetUndo {
+  before: Omit<ActiveSession, 'undo'>;
+  set: SetLog;
+  until: number;
+  recordKg?: number;
+}
+
 export interface ActiveSession {
+  undo?: SetUndo;
+  restoredDraft?: SetLog;
   short?: boolean;
   moment?: { file: string; at: number; exerciseId: string; pair: boolean };
   momentIndex?: number;
@@ -145,6 +154,25 @@ export function currentPair(session: ActiveSession) {
   if (round > rounds || a.status === 'skipped' || b.status === 'skipped') return null;
   if ((a.status === 'done' && completedRounds(a) < round) || (b.status === 'done' && completedRounds(b) < round)) return null;
   return { members: [a, b] as const, round, rounds, second: i !== first };
+}
+
+// Trennen gilt nur für diese Einheit. Erst die offene erste Übung fertig machen,
+// damit nach einem Wechsel in der Runde kein Armsatz hinter die Beine rutscht.
+export function splitSuperset(s: ActiveSession): ActiveSession {
+  const pair = currentPair(s);
+  if (!pair) return s;
+  const [a, b] = pair.members;
+  return {
+    ...s,
+    undo: undefined,
+    restoredDraft: undefined,
+    current: remaining(a) ? a.key : b.key,
+    items: s.items.map((it) => {
+      if (it === a) return { ...a, pairKey: null, restSec: a.restSec ?? b.restSec };
+      if (it === b) return { ...b, restSec: b.restSec ?? a.restSec };
+      return it;
+    }),
+  };
 }
 
 /** Offene Supersätze beim Umsortieren als Einheit behandeln. */

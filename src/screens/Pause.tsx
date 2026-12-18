@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { SetFeedback } from '../components/SetFeedback';
 import { useNow } from '../components/ui';
 import { Icon, PauseIcon, PlayIcon } from '../components/Icon';
 import { Superset } from '../components/Superset';
@@ -61,9 +62,11 @@ export function Pause() {
         <button className="cb g a" aria-label="Zurück zum Training" onClick={() => go('training', true)}>
           <Icon name="back" />
         </button>
-        <span className="chip g" style={{ height: 44, boxSizing: 'border-box', padding: '0 16px', fontSize: 14 }}>
-          {active.short ? 'Verkürzt' : active.workoutName} · {fmtClock((now - active.startedAt) / 1000)}
-        </span>
+        <SetFeedback undo={active.undo}>
+          <span className="chip g" style={{ height: 44, boxSizing: 'border-box', padding: '0 16px', fontSize: 14 }}>
+            {active.short ? 'Verkürzt' : active.workoutName} · {fmtClock((now - active.startedAt) / 1000)}
+          </span>
+        </SetFeedback>
         <button
           className="cb g a"
           aria-label={settings.sound ? 'Ton aus' : 'Ton an'}

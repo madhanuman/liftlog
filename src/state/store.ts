@@ -1,18 +1,22 @@
 import { useSyncExternalStore } from 'react';
 import type { BackupFile, Plan, Session, SetLog, Settings, Workout } from '../types';
 import { DEFAULT_SETTINGS } from '../types';
-import { kv, sessionsDb } from '../data/db';
+import { uniqueId } from '../lib/planUtil';
+import { weightRecord } from '../lib/records';
+import { getDB, kv, sessionsDb } from '../data/db';
 import { seedPlanData, seedSessions } from '../data/seed';
 import { gymFor, gymPlan, gymSessions } from '../lib/gym';
 import { isLeg, legsLast, shortWorkout } from '../lib/program';
 import { MOMENT_IMAGES, exerciseMoment } from '../lib/moments';
 import { ART } from '../lib/story';
 import { migratePlan, MUSCLE_IMAGES } from '../lib/catalog';
-import { backup, type BackupStatus } from '../data/backup';
+import { getTextFile } from '../data/github';
+import { BACKUP_PATH, getToken, backup, type BackupStatus } from '../data/backup';
 import { prefetchImages, refreshChangedImages, setImageRepo } from '../data/images';
-import { buildBackup, mergeBackups } from '../lib/backupFormat';
+import { buildBackup, mergeBackups, parseBackup } from '../lib/backupFormat';
 import { localDate } from '../lib/format';
 import {
+  currentItem,
   elapsedRest,
   shortLeft,
   limitRest,
@@ -25,6 +29,7 @@ import {
   reorder,
   replaceItem,
   skipItem,
+  splitSuperset,
   startRest,
   startSession,
   toggleRestPause,
@@ -39,6 +44,7 @@ import { keepAwake } from '../lib/wakelock';
 import { setSoundInSilent } from '../lib/sound';
 
 export interface FinishState {
+  undo?: ActiveSession['undo'];
   sessionId: string;
   workoutId: string;
   changes: Change[];
@@ -140,6 +146,26 @@ export function allImages(plan: Plan): (string | null)[] {
   return [...ART, ...MOMENT_IMAGES, ...MUSCLE_IMAGES.values(), plan.finishImage, ...plan.workouts.map((w) => w.image), ...plan.exercises.map((e) => e.image)];
 }
 
+// Plan beim Öffnen auch dann aktualisieren, wenn lokal kein Upload ansteht.
+// Offline sofort starten. Der Snapshot einer laufenden Einheit bleibt unverändert.
+export async function refreshPlan(): Promise<void> {
+  const { plan, settings, setupDone } = state;
+  const token = getToken();
+  if (!setupDone || !token || navigator.onLine === false) return;
+  try {
+    const remote = await getTextFile(token, settings.repo, BACKUP_PATH);
+    if (!remote || state.settings.repo !== settings.repo || state.plan !== plan || getToken() !== token) return;
+    const incoming = parseBackup(remote.text).plan;
+    if (!incoming.updatedAt || incoming.updatedAt <= (plan.updatedAt ?? '')) return;
+    const next = migratePlan(incoming).plan;
+    setState({ plan: next });
+    await kv.set('plan', next);
+    void prefetchImages(allImages(next));
+  } catch {
+    // Bei einem Lesefehler bleibt der gespeicherte Plan nutzbar. Der Backup-Abgleich versucht es erneut.
+  }
+}
+
 export async function init(): Promise<void> {
   const [storedPlan, settings, sessions, active, finish, setupDone, updatedAt, deleted] = await Promise.all([
     kv.get<Plan>('plan'),
@@ -174,6 +200,10 @@ export async function init(): Promise<void> {
     // anderen Gerät soll beim Abgleich weiterhin Vorrang haben.
     await kv.set('plan', migrated.plan);
     await touch();
+  }
+  if (setupDone && plan) {
+    void refreshPlan();
+    window.addEventListener('online', refreshPlan);
   }
   // erst alles Fehlende laden, dann prüfen, ob sich Bilder in liftlog-data geändert haben
   if (plan) void prefetchImages(allImages(plan)).then(() => refreshChangedImages());
@@ -301,7 +331,15 @@ export async function logSet(set: SetLog): Promise<LogOutcome> {
     else await discardWorkout();
     return 'finished';
   }
-  const r = completeSet({ ...a, restMs: elapsedRest(a, now) }, { ...set, loggedAt: now }, state.settings.defaultRestSec);
+  const before = { ...a, undo: undefined, restoredDraft: undefined, moment: undefined, rest: null, restMs: elapsedRest(a, now) };
+  const r = completeSet(before, { ...set, loggedAt: now }, state.settings.defaultRestSec);
+  if (a.current)
+    r.session.undo = {
+      before,
+      set,
+      until: now + Math.min(8000, shortLeft(a, now)),
+      recordKg: weightRecord(a, set, state.sessions, gymPlan(state.plan, gymFor(state.settings))),
+    };
   if (r.finished) {
     await setActive(r.session);
     await finishWorkout();
@@ -313,13 +351,62 @@ export async function logSet(set: SetLog): Promise<LogOutcome> {
   return rest ? 'rest' : 'next';
 }
 
+export async function undoLastSet(until: number): Promise<void> {
+  const a = state.active;
+  const undo = a ? a.undo : state.finish?.undo;
+  if (!undo || until !== undo.until || Date.now() >= until || finishing) return;
+  const active = { ...undo.before, restoredDraft: undo.set };
+  if (a) {
+    if (a.id === active.id && a.current) await setActive(active);
+    return;
+  }
+  // Der Abschluss kann bereits synchronisiert sein. Seine ID bleibt gelöscht,
+  // der korrigierte Abschluss erhält eine eigene ID.
+  const id = active.id;
+  if (state.finish?.sessionId !== id) return;
+  const db = await getDB();
+  if (state.active || state.finish?.undo !== undo) return;
+  const deleted = { ...state.deleted, [id]: new Date().toISOString() };
+  active.id = uniqueId(`s-${Date.now().toString(36)}`, [...Object.keys(deleted), ...state.sessions.map((s) => s.id)]);
+  const tx = db.transaction(['kv', 'sessions'], 'readwrite');
+  const kvStore = tx.objectStore('kv');
+  await Promise.all([kvStore.put(active, 'active'), kvStore.put(deleted, 'deleted'), kvStore.delete('finish'), tx.objectStore('sessions').delete(id), tx.done]);
+  setState({ active, deleted, finish: null, sessions: state.sessions.filter((s) => s.id !== id) });
+  resumeAwake();
+  await touch();
+}
+
+function clearSetFeedback(active: ActiveSession): ActiveSession {
+  return { ...active, undo: undefined, restoredDraft: undefined };
+}
+
+export async function splitCurrentPair(key: string): Promise<boolean> {
+  const a = state.active;
+  if (!a || a.current !== key) return false;
+  const split = splitSuperset(a);
+  if (split === a) return false;
+  // Direkt nach A1 fehlt die normale Pause vor A2. Bereits verstrichene Zeit anrechnen.
+  if (split.current !== key && !split.rest && state.settings.autoRest) {
+    const item = currentItem(split);
+    const at = item?.logged.at(-1)?.loggedAt;
+    const now = Date.now();
+    if (at && now >= at) {
+      const rest = limitRest(split, startRest(at, item?.restSec ?? state.settings.defaultRestSec), now);
+      if (rest.endsAt > now) split.rest = rest;
+    }
+  }
+  await setActive(split);
+  return !!split.rest;
+}
+
 export async function editSet(key: string, index: number, set: SetLog): Promise<void> {
-  if (state.active) await setActive(editLoggedSet(state.active, key, index, { ...state.active.items.find((it) => it.key === key)?.logged[index], ...set }));
+  if (state.active)
+    await setActive(editLoggedSet(clearSetFeedback(state.active), key, index, { ...state.active.items.find((it) => it.key === key)?.logged[index], ...set }));
 }
 
 export async function skipCurrent(key: string): Promise<boolean> {
   if (!state.active) return true;
-  const r = skipItem(state.active, key);
+  const r = skipItem(clearSetFeedback(state.active), key);
   await setActive({ ...r.session, moment: undefined });
   if (r.finished) {
     await finishWorkout();
@@ -329,7 +416,7 @@ export async function skipCurrent(key: string): Promise<boolean> {
 }
 
 export async function laterCurrent(key: string): Promise<void> {
-  if (state.active) await setActive(moveToEnd(state.active, key, state.plan));
+  if (state.active) await setActive(moveToEnd(clearSetFeedback(state.active), key, state.plan));
 }
 
 export async function reorderActive(openKeys: string[]): Promise<void> {
@@ -338,7 +425,7 @@ export async function reorderActive(openKeys: string[]): Promise<void> {
   const leg = (key: string) => isLeg(state.plan.exercises.find((e) => e.id === active.items.find((it) => it.key === key)?.exerciseId)?.muscle);
   await setActive(
     reorder(
-      active,
+      clearSetFeedback(active),
       [...openKeys].sort((a, b) => Number(leg(a)) - Number(leg(b))),
     ),
   );
@@ -349,7 +436,7 @@ export async function replaceCurrent(key: string, exerciseId: string): Promise<v
   const ex = gymPlan(state.plan, gym).exercises.find((e) => e.id === exerciseId);
   const own = state.plan.workouts.flatMap((w) => w.items).find((x) => x.exerciseId === exerciseId);
   if (state.active && ex) {
-    const next = replaceItem(state.active, key, ex, gymSessions(state.sessions, gym), own);
+    const next = replaceItem(clearSetFeedback(state.active), key, ex, gymSessions(state.sessions, gym), own);
     await setActive(isLeg(ex.muscle) && next.current ? moveToEnd(next, next.current, state.plan) : next);
   }
 }
@@ -390,6 +477,7 @@ async function persistWorkout(): Promise<void> {
   const names: Record<string, string> = {};
   for (const e of state.plan.exercises) names[e.id] = e.name;
   const finish: FinishState = {
+    undo: !a.current && a.undo && a.undo.until > Date.now() ? a.undo : undefined,
     sessionId: session.id,
     workoutId: a.workoutId,
     changes,

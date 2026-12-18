@@ -16,6 +16,11 @@ import { C } from '../theme';
 
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
+// Optionale Präferenz aus dem jeweils geladenen Plan.
+function replaceRank(ex: Exercise) {
+  return 'replaceRank' in ex && typeof ex.replaceRank === 'number' ? ex.replaceRank : 0;
+}
+
 export function Replace() {
   const { active, plan, history:sessions, settings } = useGym();
   const [q, setQ] = useState('');
@@ -42,8 +47,10 @@ export function Replace() {
   const { same, similar } = useMemo(() => {
     if (!ex) return { same: [] as Exercise[], similar: [] as Exercise[] };
     const pool = plan.exercises.filter((e) => e.id !== ex.id && !used.has(e.id));
-    const byRecency = (a: Exercise, b: Exercise) => (recency.get(a.id) ?? 1e9) - (recency.get(b.id) ?? 1e9) || a.name.localeCompare(b.name, 'de');
-    if (q.trim()) return { same: pool.filter((e) => norm(e.name + ' ' + (e.short ?? '') + ' ' + e.muscle).includes(norm(q.trim()))).sort(byRecency), similar: [] };
+    const byRecency = (a: Exercise, b: Exercise) =>
+      replaceRank(a) - replaceRank(b) || (recency.get(a.id) ?? 1e9) - (recency.get(b.id) ?? 1e9) || a.name.localeCompare(b.name, 'de');
+    if (q.trim())
+      return { same: pool.filter((e) => norm(e.name + ' ' + (e.short ?? '') + ' ' + e.muscle).includes(norm(q.trim()))).sort(byRecency), similar: [] };
     const rel = RELATED[ex.muscle] ?? [];
     return {
       same: pool.filter((e) => e.muscle === ex.muscle).sort(byRecency),

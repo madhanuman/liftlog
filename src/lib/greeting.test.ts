@@ -1,7 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { pickGreeting } from './greeting';
+import { dayPhase, pickGreeting } from './greeting';
 
 describe('Begrüssungsbild', () => {
+  it('wechselt die Farben und Begrüssung nach der lokalen Uhr', () => {
+    expect([0, 4, 5, 10, 11, 16, 17, 20, 21, 23].map(dayPhase)).toEqual([
+      'night',
+      'night',
+      'morning',
+      'morning',
+      'day',
+      'day',
+      'evening',
+      'evening',
+      'night',
+      'night',
+    ]);
+  });
   it('nie zweimal hintereinander', () => {
     const files = ['hello_01.webp', 'hello_02.webp', 'hello_03.webp'];
     for (let i = 0; i < 50; i++) expect(pickGreeting(files, 'hello_02.webp')).not.toBe('hello_02.webp');

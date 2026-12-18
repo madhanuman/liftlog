@@ -9,6 +9,7 @@ import { BackupChip, Nav, Seg, Sheet, SheetHead, useConfirm, useNow } from '../c
 import { Icon, PlayIcon } from '../components/Icon';
 import { Superset } from '../components/Superset';
 import { Img } from '../components/Img';
+import { greetings } from '../lib/greeting';
 import { useGreetingImage } from '../data/greetings';
 import { go } from '../state/router';
 import { discardWorkout, endDeload, skipOptionalInCycle, snoozeDeload, startDeload, startWorkout } from '../state/store';
@@ -33,7 +34,7 @@ function adviceText(a: DeloadAdvice, plan: Plan): string {
   return `${who} stehen seit ${STALL_SESSIONS} Einheiten still. ${tail} bringt meist wieder Schwung.`;
 }
 
-export function Home() {
+export function Home({ phase }: { phase: keyof typeof greetings }) {
   const { basePlan, plan, sessions, settings, active, history, gym } = useGym();
   const random = useGreetingImage();
   const rewards = useMemo(() => milestones(basePlan, sessions), [basePlan, sessions]);
@@ -142,6 +143,7 @@ export function Home() {
         >
           {greet && (
             <Img
+              className="greeting-art"
               file={greet}
               pos="center 28%"
               as="div"
@@ -180,14 +182,17 @@ export function Home() {
         </div>
 
         <h1 className="hello">
-          Hey {settings.userName}
+          <b>
+            {greetings[phase]}
+            {settings.userName && `${phase === 'morning' || phase === 'evening' ? ', ' : ' '}${settings.userName}`}
+          </b>
           <span>{gym?.name ?? (active ? 'Im Training' : 'Dein Training')}</span>
         </h1>
 
         {hero && selected && (
           <div className="g plan-card">
             <div className="hero-title">
-              <Img file={hero.image} focus={hero.focus} style={{ width: 58, height: 58, borderRadius: 18, flexShrink: 0 }} />
+              <Img file={hero.image} focus={hero.focus} className="workout-art" />
               <div style={{ minWidth: 0, flexGrow: 1 }}>
                 <small>{heroLabel}</small>
                 <h2>{hero.name}</h2>
@@ -461,8 +466,8 @@ export function Home() {
           )}
           {short && (
             <small>
-              Hauptübungen zuerst. Der Zusatzblock richtet sich nach den letzten Einheiten. Beine kommen zum Schluss. Nach 45 Minuten speichert LiftLog alle
-              bestätigten Sätze und beendet das Training.
+              Die ersten Übungen bleiben gesetzt. Extras richten sich nach deinen letzten Einheiten. Beine kommen zum Schluss. Nach 45 Minuten speichert LiftLog
+              alle bestätigten Sätze und beendet das Training.
             </small>
           )}
           <button className="primary" disabled={!selected.items.length} onClick={() => void start()}>

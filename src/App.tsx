@@ -1,4 +1,5 @@
-import { useEffect, type ReactNode } from 'react';
+import { dayPhase } from './lib/greeting';
+import { useEffect, useState, type ReactNode } from 'react';
 import { go, useRoute } from './state/router';
 import { shortLeft } from './lib/active';
 import { confirmFinish, discardWorkout, finishWorkout, getState, restEnd, useApp } from './state/store';
@@ -57,6 +58,19 @@ export function App() {
   const app = useApp();
   const route = useRoute();
   const [r0] = route;
+  const [phase, setPhase] = useState<ReturnType<typeof dayPhase>>(() => dayPhase(new Date().getHours()));
+  useEffect(() => {
+    const update = () => setPhase(dayPhase(new Date().getHours()));
+    const timer = setInterval(update, 60_000);
+    document.addEventListener('visibilitychange', update);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', update);
+    };
+  }, []);
+  useEffect(() => {
+    document.documentElement.dataset.phase = phase;
+  }, [phase]);
 
   // Abschluss verlassen ohne «Fertig»: Auswahl so übernehmen (Standard: Nur heute)
   useEffect(() => {
@@ -101,7 +115,7 @@ export function App() {
       else screen = <PlanList />;
       break;
     default:
-      screen = <Home key={r0} />;
+      screen = <Home key={r0} phase={phase} />;
       tab = 0;
   }
   return (

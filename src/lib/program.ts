@@ -81,9 +81,11 @@ export function shortWorkout(w: Workout, plan: Plan, sessions: Session[], rest: 
   const cap = (group: PlanItem[], max: number) => group.map((it) => ({ ...it, sets: Math.min(max, it.sets) }));
   // Nur Beine im Plan: die Hauptübungen sind dann selbst Beinübungen.
   const pool = upper.length ? upper : legs;
-  const chosen = pool.slice(0, 2).map((g) => cap(g, 2));
+  // Ein Supersatz am Anfang lässt noch Platz für zwei Hauptübungen.
+  const priority = pool[0]?.length === 2 ? 3 : 2;
+  const chosen = pool.slice(0, priority).map((g) => cap(g, 2));
   const tail = upper.length && legs.length ? [cap(legs[0], 1)] : [];
-  const extras = pool.slice(2).sort((a, b) => score(a) - score(b) || b.length - a.length);
+  const extras = pool.slice(priority).sort((a, b) => score(a) - score(b) || b.length - a.length);
   while (fit([...chosen, ...tail]) > TARGET && chosen.some((g) => g.some((it) => it.sets > 1))) {
     const i = chosen.findLastIndex((g) => g.some((it) => it.sets > 1));
     chosen[i] = cap(chosen[i], 1);
