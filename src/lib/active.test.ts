@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   adjustRest, applyChanges, completeSet, currentItem, detectChanges, moveToEnd, reorder, replaceItem,
-  restLeftMs, skipItem, startRest, startSession, toSession, toggleRestPause, type ActiveSession,
+  restLeftMs, restoreItem, skipItem, startRest, startSession, toSession, toggleRestPause, type ActiveSession,
 } from './active';
 import seedPlan from '../../docs/seed/plan.json';
 import seedHistory from '../../docs/seed/history.json';
@@ -126,6 +126,43 @@ describe('Überspringen, Später, Reihenfolge, Ersetzen', () => {
     const s = moveToEnd(startSession(w('torso-a'), plan, [], 0, 'd'), 'k0');
     expect(s.items.map((x) => x.key)).toEqual(['k1', 'k2', 'k3', 'k4', 'k5', 'k0']);
     expect(s.current).toBe('k1');
+  });
+
+  it('Später geht auch, wenn nur noch die Beine offen sind', () => {
+    const legs = { ...plan, exercises: plan.exercises.map((e) => ({ ...e, muscle: e.id === w('torso-a').items[5].exerciseId ? 'Quadrizeps' : 'Brust' })) };
+    let s = startSession(w('torso-a'), legs, [], 0, 'd');
+    expect(moveToEnd(s, 'k0', legs).items.map((x) => x.key)).toEqual(['k1', 'k2', 'k3', 'k4', 'k0', 'k5']);
+    for (const k of ['k0', 'k1', 'k2', 'k3']) s = skipItem(s, k).session;
+    s = moveToEnd(s, 'k4', legs);
+    expect(s.current).toBe('k5');
+    expect(s.items.map((x) => x.key).slice(-2)).toEqual(['k5', 'k4']);
+  });
+
+  it('Später behält geloggte Sätze und kommt am Schluss zurück', () => {
+    let s = doSet(startSession(w('torso-a'), plan, [], 0, 'd')).session;
+    s = moveToEnd(s, 'k0', plan);
+    for (const k of ['k1', 'k2', 'k3', 'k4', 'k5']) s = skipItem(s, k).session;
+    expect(s.current).toBe('k0');
+    expect(currentItem(s)!.logged).toHaveLength(1);
+  });
+
+  it('Zurückholen stellt eine übersprungene Übung hinten an, die laufende bleibt', () => {
+    let s = skipItem(startSession(w('torso-a'), plan, [], 0, 'd'), 'k0').session;
+    s = restoreItem(s, 'k0', plan);
+    expect(s.current).toBe('k1');
+    expect(s.items.at(-1)).toMatchObject({ key: 'k0', status: 'todo' });
+    expect(toSession(s, 1000).entries).toEqual([]);
+  });
+
+  it('Zurückholen geht auch nach einem abgebrochenen Satz, aber nicht bei Erledigtem', () => {
+    let s = skipItem(doSet(startSession(w('torso-a'), plan, [], 0, 'd')).session, 'k0').session;
+    expect(s.items[0].status).toBe('done');
+    s = restoreItem(s, 'k0', plan);
+    expect(s.items.at(-1)).toMatchObject({ key: 'k0', status: 'todo' });
+    expect(s.items.at(-1)!.logged).toHaveLength(1);
+    let done = startSession(w('torso-a'), plan, [], 0, 'd');
+    while (done.current === 'k0') done = doSet(done).session;
+    expect(restoreItem(done, 'k0', plan)).toBe(done);
   });
 
   it('Reihenfolge: fixierte bleiben, offene werden neu sortiert', () => {

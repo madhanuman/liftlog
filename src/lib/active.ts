@@ -272,15 +272,47 @@ export function skipItem(s: ActiveSession, key: string): { session: ActiveSessio
   return { session: { ...s, items, current, rest: null }, finished: current == null };
 }
 
-/** «Besetzt»: den ganzen Block vor die Beine schieben. Offene Supersatzpartner bleiben zusammen. */
+/** Weggelassen, auch wenn vorher schon ein Teil der Sätze geloggt wurde. */
+export function isSkipped(it: ActiveItem): boolean {
+  return it.status !== 'todo' && it.logged.length < it.sets;
+}
+
+/** Übersprungene Übung hinten wieder anstellen (vor die Beine). Die laufende Übung bleibt. */
+export function restoreItem(s: ActiveSession, key: string, plan?: Plan): ActiveSession {
+  const i = s.items.findIndex((x) => x.key === key);
+  if (i < 0 || !isSkipped(s.items[i])) return s;
+  const prev = pairedWithPrev(s.items, i) ? s.items[i - 1] : null;
+  const next = pairedWithNext(s.items, i) ? s.items[i + 1] : null;
+  // Der Partner ist in den Runden weiter: beide laufen einzeln fertig.
+  const restored: ActiveItem = { ...s.items[i], status: 'todo', pairKey: null, restSec: s.items[i].restSec ?? next?.restSec ?? prev?.restSec ?? null };
+  const items = s.items
+    .filter((x) => x.key !== key)
+    .map((x) => (x === prev ? { ...x, pairKey: null, restSec: x.restSec ?? restored.restSec } : x === next ? { ...x, restSec: x.restSec ?? restored.restSec } : x));
+  const at = itemIsLeg(restored, plan) ? -1 : items.findIndex((it) => !isFixed(s, it) && itemIsLeg(it, plan));
+  items.splice(at < 0 ? items.length : at, 0, restored);
+  return { ...s, items };
+}
+
+const itemIsLeg = (it: ActiveItem, plan?: Plan) => isLeg(plan?.exercises.find((e) => e.id === it.exerciseId)?.muscle);
+
+/** Gibt es nach der laufenden Übung (oder dem Paar) noch etwas, das vorgezogen werden kann? */
+export function canDefer(s: ActiveSession): boolean {
+  return openBlocks(s).length > 0;
+}
+
+/**
+ * «Später machen»: den ganzen Block vor die Beine schieben. Offene Supersatzpartner bleiben zusammen.
+ * Sind nur noch Beine offen, kommt er danach, sonst würde sich nichts ändern.
+ */
 export function moveToEnd(s: ActiveSession, key: string, plan?: Plan): ActiveSession {
   const i = s.items.findIndex((x) => x.key === key);
   if (i < 0) return s;
-  const leg = (it: ActiveItem) => isLeg(plan?.exercises.find((e) => e.id === it.exerciseId)?.muscle);
+  const leg = (it: ActiveItem) => itemIsLeg(it, plan);
   const items = s.items.map((it, j) => (pairedWithNext(s.items, j) && leg(it) !== leg(s.items[j + 1]) ? { ...it, pairKey: null } : it));
   const first = pairedWithPrev(items, i) && (remaining(items[i - 1]) || (key === s.current && currentPair(s))) ? i - 1 : i;
   const group = items.splice(first, pairedWithNext(items, first) && remaining(items[first + 1]) ? 2 : 1);
-  const at = group.some(leg) ? -1 : items.findIndex((it) => remaining(it) && leg(it));
+  const onlyLegs = items.filter(remaining).every(leg);
+  const at = onlyLegs || group.some(leg) ? -1 : items.findIndex((it) => remaining(it) && leg(it));
   items.splice(at < 0 ? items.length : at, 0, ...group);
   return { ...s, items, current: nextRemaining(items, -1)?.key ?? null, rest: null };
 }

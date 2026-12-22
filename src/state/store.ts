@@ -27,6 +27,7 @@ import {
   editLoggedSet,
   moveToEnd,
   reorder,
+  restoreItem,
   replaceItem,
   skipItem,
   splitSuperset,
@@ -417,6 +418,10 @@ export async function skipCurrent(key: string): Promise<boolean> {
 
 export async function laterCurrent(key: string): Promise<void> {
   if (state.active) await setActive(moveToEnd(clearSetFeedback(state.active), key, state.plan));
+}
+
+export async function restoreSkipped(key: string): Promise<void> {
+  if (state.active) await setActive(restoreItem(clearSetFeedback(state.active), key, state.plan));
 }
 
 export async function reorderActive(openKeys: string[]): Promise<void> {

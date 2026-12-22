@@ -7,8 +7,8 @@ import { Superset } from '../components/Superset';
 import { Img } from '../components/Img';
 import { Redirect, useNow } from '../components/ui';
 import { go } from '../state/router';
-import { reorderActive, useApp } from '../state/store';
-import { currentPair, openBlocks, isFixed, type ActiveItem } from '../lib/active';
+import { getState, laterCurrent, reorderActive, restoreSkipped, useApp } from '../state/store';
+import { canDefer, currentPair, openBlocks, isFixed, isSkipped, type ActiveItem } from '../lib/active';
 import { isLeg } from '../lib/program';
 import { exById } from '../lib/planUtil';
 import { baseName, fmtClock, fmtKg, repRange } from '../lib/format';
@@ -111,8 +111,25 @@ export function Order() {
     setOrder((o) => arrayMove(o, o.indexOf(String(a.id)), o.indexOf(String(over.id))));
   };
 
+  const save = () => reorderActive(order.flatMap((k) => groups.get(k)?.map((x) => x.key) ?? []));
+
+  /** Zuerst die gewählte Reihenfolge sichern, dann verschieben und die Liste neu aufbauen. */
+  const change = async (step: () => Promise<void>) => {
+    await save();
+    await step();
+    const next = getState().active;
+    setSel(null);
+    if (next) setOrder(openBlocks(next).map((block) => block[0].key));
+  };
+  const rowButton = (label: string, aria: string, step: () => Promise<void>) => (
+    <button className="chip a hit" aria-label={aria} onClick={() => void change(step)} style={{ background: C.ink, color: C.white, padding: '8px 14px', fontSize: 13, flexShrink: 0 }}>
+      {label}
+    </button>
+  );
+  const current = active.current;
+
   const apply = async () => {
-    await reorderActive(order.flatMap((k) => groups.get(k)?.map((x) => x.key) ?? []));
+    await save();
     go('training', true);
   };
 
@@ -130,12 +147,20 @@ export function Order() {
 
         <h1 style={{ margin: '22px 0 6px', fontSize: 30, lineHeight: 1.12, fontWeight: 700, letterSpacing: -1 }}>Reihenfolge</h1>
         <p style={{ margin: '0 0 18px', fontSize: 14, fontWeight: 500, color: C.text2, lineHeight: 1.45 }}>
-          Verschiebe eine Übung oder einen ganzen Supersatz. Erledigtes bleibt, wo es ist. Beine bleiben am Schluss.
+          Verschiebe eine Übung oder einen ganzen Supersatz. Gerät besetzt? «Später» stellt die laufende Übung hinten an. Beine bleiben am Schluss.
         </p>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {fixed.map((it) => {
-            if (pair?.members[0].key === it.key) return <Superset key={it.key} active={active} plan={plan} />;
+            if (pair?.members[0].key === it.key)
+              return (
+                <div key={it.key} style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 8 }}>
+                  <div style={{ width: '100%' }}>
+                    <Superset active={active} plan={plan} />
+                  </div>
+                  {current && canDefer(active) && rowButton('Supersatz später', 'Laufenden Supersatz später machen', () => laterCurrent(current))}
+                </div>
+              );
             if (pair?.members[1].key === it.key) return null;
             const ex = exById(plan, it.exerciseId);
             if (it.key === active.current) {
@@ -148,9 +173,13 @@ export function Order() {
                       Satz {it.logged.length + 1} von {it.sets} · läuft
                     </span>
                   </span>
-                  <span className="chip" style={{ background: C.lime, padding: '4px 10px', fontSize: 12 }}>
-                    Jetzt
-                  </span>
+                  {canDefer(active) ? (
+                    rowButton('Später', `${baseName(ex)} später machen`, () => laterCurrent(it.key))
+                  ) : (
+                    <span className="chip" style={{ background: C.lime, padding: '4px 10px', fontSize: 12 }}>
+                      Jetzt
+                    </span>
+                  )}
                 </div>
               );
             }
@@ -164,7 +193,9 @@ export function Order() {
                     {it.status === 'skipped' ? 'übersprungen' : `${kg ? `${fmtKg(kg)} kg · ` : ''}${it.logged.map((s) => s.reps).join(' · ')}`}
                   </span>
                 </span>
-                {it.status !== 'skipped' && (
+                {isSkipped(it) ? (
+                  rowButton('Zurückholen', `${baseName(ex)} zurückholen`, () => restoreSkipped(it.key))
+                ) : (
                   <span role="img" aria-label="Erledigt, fixiert" style={{ width: 28, height: 28, borderRadius: 999, background: C.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                     <Icon name="check" size={14} sw={3.2} color={C.lime} />
                   </span>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { seedPlanData } from '../data/seed';
-import { completeSet, detectChanges, currentPair, moveToEnd, openBlocks, replaceItem, skipItem, startSession, toSession, type ActiveSession } from './active';
+import { completeSet, detectChanges, currentPair, moveToEnd, openBlocks, replaceItem, restoreItem, skipItem, startSession, toSession, type ActiveSession } from './active';
 import { migratePlan } from './catalog';
 import { exerciseMoment, finishImage } from './moments';
 import { workoutBlocks } from './program';
@@ -50,6 +50,18 @@ describe('Supersatz', () => {
     expect(s.current).toBe('k0');
     expect(currentPair(s)).toBeNull();
     expect(toSession(s, 100).partial).toBe(true);
+  });
+  it('holt einen übersprungenen Partner als einzelne Übung zurück', () => {
+    let s = restoreItem(skipItem(start(), 'k0').session, 'k0', plan);
+    expect(s.current).toBe('k1');
+    expect(currentPair(s)).toBeNull();
+    const seen: string[] = [];
+    while (s.current) {
+      seen.push(s.current);
+      s = log(s).session;
+    }
+    expect(seen.sort()).toEqual(['k0', 'k0', 'k1', 'k1', 'k2']);
+    expect(toSession(s, 1000).partial).toBe(false);
   });
   it('setzt nach «Besetzt» mit der richtigen Hälfte fort', () => {
     const moved = moveToEnd(log(start()).session, 'k1', plan);

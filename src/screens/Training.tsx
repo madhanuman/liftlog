@@ -6,8 +6,8 @@ import { Icon } from '../components/Icon';
 import { Superset } from '../components/Superset';
 import { Img } from '../components/Img';
 import { go } from '../state/router';
-import { discardWorkout, editSet, finishWorkout, logSet, skipCurrent } from '../state/store';
-import { currentIndex, currentItem, currentPair, restLeftMs, shortLeft, remainingTime } from '../lib/active';
+import { discardWorkout, editSet, finishWorkout, laterCurrent, logSet, skipCurrent } from '../state/store';
+import { canDefer, currentIndex, currentItem, currentPair, restLeftMs, shortLeft, remainingTime } from '../lib/active';
 import { liveGoal, lastPerformance, recommendFor, roundKg } from '../lib/progression';
 import { exById } from '../lib/planUtil';
 import { currentBaseKg } from '../lib/machine';
@@ -21,6 +21,7 @@ export function Training() {
   const [zoom, setZoom] = useState<Exercise | null>(null);
   const now = useNow(1000);
   const [confirmNode, ask] = useConfirm();
+  const [skipping, setSkipping] = useState(false);
   const [saving, setSaving] = useState(false);
   const [editIdx, setEditIdx] = useState<number | null>(null);
 
@@ -114,15 +115,13 @@ export function Training() {
     }
   };
 
+  const deferrable = canDefer(active);
+  const later = async () => {
+    setSkipping(false);
+    await laterCurrent(it.key);
+  };
   const skip = async () => {
-    if (!it.optional) {
-      const ok = await ask({
-        title: `${shortName(ex)} überspringen?`,
-        text: active.short ? 'Die Übung fällt nur heute weg.' : 'Die Übung fällt heute weg. Beim Beenden kannst du wählen, ob sie im Plan bleibt.',
-        ok: 'Überspringen',
-      });
-      if (!ok) return;
-    }
+    setSkipping(false);
     const done = await skipCurrent(it.key);
     if (done) go('abschluss', true);
   };
@@ -461,11 +460,31 @@ export function Training() {
             <Icon name="close" size={20} />
           </button>
         ) : (
-          <button className="cb g a" aria-label="Übung überspringen" onClick={() => void skip()} style={{ width: 64, height: 64 }}>
+          <button className="cb g a" aria-label="Übung überspringen" onClick={() => (it.optional ? void skip() : setSkipping(true))} style={{ width: 64, height: 64 }}>
             <Icon name="skip" size={20} />
           </button>
         )}
       </div>
+      {skipping && (
+        <Sheet label="Übung überspringen" onClose={() => setSkipping(false)}>
+          <SheetHead title={`${shortName(ex)} überspringen?`} onClose={() => setSkipping(false)} />
+          <p style={{ margin: 0, fontSize: 14, fontWeight: 500, color: C.text2, lineHeight: 1.45 }}>
+            {deferrable
+              ? `Gerät besetzt? Mit «Später machen» kommt ${pair ? 'der ganze Supersatz' : 'die Übung'} heute nochmals dran.`
+              : 'Das ist die letzte offene Übung. Ohne sie ist das Training fertig.'}
+          </p>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {deferrable && (
+              <button className="primary" onClick={() => void later()}>
+                Später machen
+              </button>
+            )}
+            <button className={deferrable ? 'btn2 g' : 'primary'} onClick={() => void skip()} style={deferrable ? { justifyContent: 'center', height: 52 } : undefined}>
+              Heute auslassen
+            </button>
+          </div>
+        </Sheet>
+      )}
       {confirmNode}
     </div>
   );

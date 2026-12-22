@@ -176,9 +176,9 @@ export function Replace() {
           >
             <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, fontWeight: 700 }}>
               <Icon name="down" size={18} />
-              Gerät besetzt
+              Später machen
             </span>
-            <span style={{ fontSize: 12, fontWeight: 500, color: C.text2, lineHeight: 1.35 }}>Block nach hinten · Beine zuletzt</span>
+            <span style={{ fontSize: 12, fontWeight: 500, color: C.text2, lineHeight: 1.35 }}>Gerät besetzt? Kommt heute nochmals dran</span>
           </button>
           <button
             className="g a"
