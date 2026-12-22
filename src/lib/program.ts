@@ -9,6 +9,8 @@ export const isLeg = (muscle = '') =>
     muscle.trim(),
   );
 
+const isShoulder = (muscle = '') => /schulter|delt/i.test(muscle);
+
 /** Stabile Reihenfolge. Gemischte Paare lösen, damit sich auch die Folgesätze der Beine am Schluss befinden. */
 export function legsLast(w: Workout, exercises: Exercise[]): Workout {
   const legs = new Set(exercises.filter((e) => isLeg(e.muscle)).map((e) => e.id));
@@ -97,5 +99,23 @@ export function shortWorkout(w: Workout, plan: Plan, sessions: Session[], rest: 
     if (fit([...chosen, next, ...tail]) <= TARGET) chosen.push(next);
     else if (fit([...chosen, ...tail]) < 24 * 60 && fit([...chosen, cap(block, 1), ...tail]) <= SHORT_LIMIT) chosen.push(cap(block, 1));
   }
-  return { ...sorted, items: [...chosen, ...tail].flat() };
+  return { ...sorted, items: [...withShoulder(), ...tail].flat() };
+
+  /** Fehlt die Schulter, kommt ein Satz dazu. Dafür fällt zuerst eine Runde im Supersatz weg, damit die Zeit gleich bleibt. */
+  function withShoulder() {
+    if (chosen.flat().some((it) => isShoulder(muscle(it)))) return chosen;
+    const [pick] = pool
+      .flatMap((g) => g.map((it, i) => ({ ...it, sets: 1, restSec: it.restSec ?? g[1 - i]?.restSec ?? null, supersetWithNext: false })))
+      .filter((it) => isShoulder(muscle(it)))
+      .sort((a, b) => score([a]) - score([b]));
+    if (!pick) return chosen;
+    const next = [...chosen, [pick]];
+    const long = (g: PlanItem[]) => g.some((it) => it.sets > 1);
+    while (fit([...next, ...tail]) > TARGET && next.some(long)) {
+      const pair = next.findLastIndex((g) => g.length === 2 && long(g));
+      const i = pair >= 0 ? pair : next.findLastIndex(long);
+      next[i] = cap(next[i], 1);
+    }
+    return fit([...next, ...tail]) <= SHORT_LIMIT ? next : chosen;
+  }
 }

@@ -47,6 +47,27 @@ describe('Komplett und verkürzt', () => {
     expect(muscleBalance(plan, [recent]).reduce((n, x) => n + x.done, 0)).toBe(2);
   });
 
+  it.each(plan.workouts)('$name verkürzt enthält mit Armen am Anfang eine Schulterübung in rund 30 Minuten', (w) => {
+    const muscle = (it: PlanItem) => plan.exercises.find((e) => e.id === it.exerciseId)!.muscle;
+    const arm = (it: PlanItem) => /bizeps|trizeps/i.test(muscle(it));
+    const armsFirst = { ...w, items: [...w.items.filter(arm), ...w.items.filter((it) => !arm(it))] };
+    const short = shortWorkout(armsFirst, plan, [], 180);
+    const shoulders = short.items.filter((it) => /schulter/i.test(muscle(it)));
+    expect(shoulders).toHaveLength(1);
+    expect(shoulders[0]).toMatchObject({ sets: 1, supersetWithNext: false });
+    expect(short.items.map((it) => it.sets)).toEqual([1, 1, 2, 2, 1, 1]);
+    expect(leg(short.items.at(-1)!)).toBe(true);
+    expect(durationSeconds(short.items, 180)).toBeLessThanOrEqual(30 * 60);
+  });
+
+  it('nimmt die Schulterübung mit den wenigsten Sätzen aus den letzten Einheiten', () => {
+    const muscle = (it: PlanItem) => plan.exercises.find((e) => e.id === it.exerciseId)!.muscle;
+    const armsFirst = { ...a, items: [...a.items.filter((it) => /bizeps|trizeps/i.test(muscle(it))), ...a.items.filter((it) => !/bizeps|trizeps/i.test(muscle(it)))] };
+    const pick = (sessions: Session[]) => shortWorkout(armsFirst, plan, sessions, 180).items.find((it) => /schulter/i.test(muscle(it)))!.exerciseId;
+    const first = pick([]);
+    expect(pick([{ ...unit(1), entries: [{ exerciseId: first, sets: [{ kg: 5, reps: 10 }] }] }])).not.toBe(first);
+  });
+
   it('berücksichtigt Pausen, Supersätze und leichte Wochen bis zur Obergrenze', () => {
     for (const w of plan.workouts)
       for (const light of [false, true])

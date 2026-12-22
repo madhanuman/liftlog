@@ -65,7 +65,7 @@ test('Verkürzt übernimmt die gewählte Einheit und sichert nach 45 Minuten gen
   const title = await other.innerText();
   await other.click();
   await page.getByRole('button', { name: 'Verkürzt' }).click();
-  await expect(page.getByText(/5 Übungen · ca. 30 Min/)).toBeVisible();
+  await expect(page.getByText(/6 Übungen · ca. 30 Min/)).toBeVisible();
   await page.getByRole('button', { name: 'Nächste Einheit starten' }).click();
   await page.getByRole('button', { name: 'Satz 1 erledigt' }).click();
   await expect(page.getByRole('timer')).toBeVisible();
@@ -94,7 +94,7 @@ test('Verkürzt übernimmt die gewählte Einheit und sichert nach 45 Minuten gen
       }),
   );
   expect(saved).toHaveLength(1);
-  expect(saved[0]).toMatchObject({ durationSec: 2700, plannedCount: 5 });
+  expect(saved[0]).toMatchObject({ durationSec: 2700, plannedCount: 6 });
   expect(saved[0].entries).toHaveLength(1);
   expect(errors).toEqual([]);
 });
